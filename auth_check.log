@@ -1,0 +1,9 @@
+﻿=== CHECKING USER PASSWORDS ===
+ID:2 | Kuldeep Trivedi | 8948540760 | hasPassword:YES | dummy@123 matches:YES
+ID:3 | Dr. Anamika Singh | 8130693667 | hasPassword:NO | dummy@123 matches:NO
+ID:4 | Kuldeep Trivedi | 8766378125 | hasPassword:YES | dummy@123 matches:NO
+
+=== AUTH CONFIG CHECK ===
+api guard model: App\Models\UserModel\User
+Expected: App\Models\UserModel\User
+Match: YES Γ£ô
