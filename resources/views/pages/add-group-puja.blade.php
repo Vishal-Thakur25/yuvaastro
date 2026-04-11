@@ -59,6 +59,28 @@
                         <textarea name="puja_benefits" id="puja_benefits" class="form-control w-full" rows="4" placeholder="Enter puja benefits">{{ old('puja_benefits', @$groupPuja->puja_benefits) }}</textarea>
                     </div>
 
+                    <div class="mt-5">
+                        <label for="extra_images" class="form-label">Extra Images (Max 3)</label>
+                        <input type="file" name="extra_images[]" id="extra_images" class="form-control w-full" accept="image/*" multiple>
+                        <small class="text-slate-500">Optional. You can upload up to 3 additional gallery images.</small>
+                    </div>
+
+                    @if(isset($groupPuja) && !empty($groupPuja->extra_images))
+                        <div class="mt-5">
+                            <label class="form-label">Current Extra Images</label>
+                            <div class="flex flex-wrap gap-4 mt-2">
+                                @foreach($groupPuja->extra_images as $extraImg)
+                                    @php
+                                        $extraUrl = \Illuminate\Support\Str::startsWith($extraImg, ['http://', 'https://']) ? $extraImg : asset($extraImg);
+                                    @endphp
+                                    <div class="relative">
+                                        <img src="{{ $extraUrl }}" style="width: 100px; height: 100px; object-fit: cover; border-radius: 8px;" class="border border-slate-200">
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
                     @if(isset($groupPuja) && $groupPuja->puja_image)
                         <div class="mt-5">
                             <label class="form-label">Current Image</label>

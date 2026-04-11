@@ -48,25 +48,7 @@
     ->orderByRaw("CASE WHEN phonecode = 91 THEN 0 ELSE 1 END")
     ->get();
 ?>
-    <!--<div class="pt-1 pb-1 d-none d-md-block astroway-breadcrumb" style="background: var(--theme-purple-dark)">-->
-    <!--    <div class="container">-->
-    <!--        <div class="row afterLoginDisplay">-->
-    <!--            <div class="col-md-12 d-flex align-items-center">-->
-    <!--                <span style="text-transform: capitalize; ">-->
-    <!--                    <span class="text-white breadcrumbs">-->
-    <!--                        <a href="<?php echo e(route('front.home')); ?>" style="color:white;text-decoration:none">-->
-    <!--                            <i class="fa fa-home font-18"></i>-->
-    <!--                        </a>-->
-    <!--                        <i class="fa fa-chevron-right"></i> <a href="<?php echo e(route('front.pujacheckout', ['slug' => $astrologer->slug ?? $PujaDetails->slug, 'id' => $PujaDetails->id, 'package_id' => $PujaDetails->packages->id ?? 0])); ?>"-->
-    <!--                            style="color:white;text-decoration:none">Puja Checkout </a>-->
-
-    <!--                    </span>-->
-    <!--                </span>-->
-    <!--            </div>-->
-    <!--        </div>-->
-    <!--    </div>-->
-    <!--</div>-->
-
+   
 
 
     <div class="ds-head-populararticle cat-pages" style="background:var(--theme-purple-dark_">
@@ -84,6 +66,9 @@
                                 <input type="hidden" name="astrologer_id" value="<?php echo e($astrologer->id ?? ''); ?>">
                                 <input type="hidden" name="orderAddressId" value="0">
                                 <input type="hidden" name="pujaId" value="<?php echo e($PujaDetails->id); ?>">
+                                <?php if(isset($isGroup) && $isGroup): ?>
+                                    <input type="hidden" name="group_puja_id" value="<?php echo e($PujaDetails->id); ?>">
+                                <?php endif; ?>
                                 <?php if(isset($PujaDetails->packages->id)): ?>
                                     <input type="hidden" name="packageId" value="<?php echo e($PujaDetails->packages->id); ?>">
                                 <?php endif; ?>
@@ -99,7 +84,9 @@
                                                 <h6 class="font-weight-bold mb-3" style="color: var(--theme-purple-dark)">1. Execution Details</h6>
                                                 <div class="form-group mb-2">
                                                     <label for="puja_start_datetime" class="font-weight-bold text-dark">Preferred Puja Date & Time <span class="text-danger">*</span></label>
-                                                    <input type="datetime-local" name="puja_start_datetime" id="puja_start_datetime" class="form-control border-light shadow-none py-4 bg-light" value="Chose Your Date" required>
+                                                    <input type="datetime-local" name="puja_start_datetime" id="puja_start_datetime" class="form-control border-light shadow-none py-4 bg-light" 
+                                                    value="<?php echo e(isset($isGroup) && $isGroup && $PujaDetails->puja_start_datetime ? $PujaDetails->puja_start_datetime->format('Y-m-d\TH:i') : ''); ?>" 
+                                                    <?php echo e(isset($isGroup) && $isGroup ? 'readonly' : ''); ?> required>
                                                 </div>
                                             </div>
                                         </div>

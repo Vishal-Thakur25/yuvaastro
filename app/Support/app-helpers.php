@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Session\Session;
 use App\Models\Puja;
+use App\Models\GroupPuja;
 use App\Models\PujaOrder;
 use App\Models\Pujapackage;
 use App\Models\UserModel\OrderAddress;
@@ -577,31 +578,31 @@ function PlacePujaOrder($req, $user_id)
         ->get();
 
     if ($userDeviceDetail && count($userDeviceDetail) > 0) {
+        $astroName = $userDeviceDetail[0]->name;
+        $astroUserId = $userDeviceDetail[0]->astrologerUserId;
+        
         // One signal FOr notification send
         $oneSignalService = new  \App\services\OneSignalService();
-        //    $userPlayerIds = $userDeviceDetail->pluck('subscription_id')->all();
         $userPlayerIds = $userDeviceDetail->pluck('subscription_id')->merge($userDeviceDetail->pluck('subscription_id_web'))->values()->toArray();
         $notification = [
-            'title' => 'Hey ' . $astrologerUserId->name . ', puja has been assigned to you',
-            'body' => ['description' => 'Hey ' . $astrologerUserId->name . ', puja has been assigned to you'],
+            'title' => 'Hey ' . $astroName . ', puja has been assigned to you',
+            'body' => ['description' => 'Hey ' . $astroName . ', puja has been assigned to you'],
         ];
         // Send the push notification using the OneSignalService
         $response = $oneSignalService->sendNotification($userPlayerIds, $notification);
 
-        $notification = array(
-            'userId' => $userDeviceDetail[0]->astrologerUserId,
-            'title' => 'Hey ' . $astrologerUserId->name . ', puja has been assigned to you',
-            // 'description' => 'It seems like you have missed/rejected your chat from ' . $astrologer[0]->name . ' .You may initiate it again from the app.',
-            'description' => 'Hey ' . $astrologerUserId->name . ', puja has been assigned to you',
+        $notificationData = array(
+            'userId' => $astroUserId,
+            'title' => 'Hey ' . $astroName . ', puja has been assigned to you',
+            'description' => 'Hey ' . $astroName . ', puja has been assigned to you',
             'notificationId' => null,
-            'createdBy' => $userDeviceDetail[0]->astrologerUserId,
-            'modifiedBy' => $userDeviceDetail[0]->astrologerUserId,
+            'createdBy' => $astroUserId,
+            'modifiedBy' => $astroUserId,
             'notification_type' => 0,
             'created_at' => Carbon::now(),
             'updated_at' => Carbon::now(),
-
         );
-        DB::table('user_notifications')->insert($notification);
+        DB::table('user_notifications')->insert($notificationData);
     }
 
     // Credit coupon discount to astrologer

@@ -47,7 +47,8 @@ class PujaOrder extends Model
         'puja_refund_status',
         'coupon_code',
         'coupon_discount_amount',
-        'coupon_astrologer_id'
+        'coupon_astrologer_id',
+        'group_puja_id',
 
     ];
 
@@ -65,6 +66,11 @@ class PujaOrder extends Model
     public function astrologer()
     {
         return $this->belongsTo(Astrologer::class, 'astrologer_id');
+    }
+
+    public function groupPuja()
+    {
+        return $this->belongsTo(GroupPuja::class, 'group_puja_id');
     }
 
 

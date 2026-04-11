@@ -92,7 +92,7 @@
                                         <tr>
                                             <td class="text-center" style="padding-left:0px !important;">
                                                 <div>
-                                                    <p>{{$pujadata->astrologer->name ?? 'Not Assigned'}}</p>
+                                                    <p>{{ !empty($pujadata->group_puja_id) ? 'Group Ceremony' : ($pujadata->astrologer->name ?? 'Not Assigned') }}</p>
                                                 </div>
                                             </td>
                                             <td class="text-center">
@@ -111,21 +111,31 @@
                                             </td>
 
                                             <td class="text-center" style="cursor:pointer;">
-                                                <a class="color-red" data-toggle="modal" data-target="#packageDetailsModal"
-                                                    data-package="{{ json_encode($pujadata->package) }}">
-                                                    {{($pujadata->package->title) ?? '---'}}
-                                                </a>
+                                                @if(!empty($pujadata->group_puja_id))
+                                                    <span>Group Participation</span>
+                                                @else
+                                                    <a class="color-red" data-toggle="modal" data-target="#packageDetailsModal"
+                                                        data-package="{{ json_encode($pujadata->package) }}">
+                                                        {{($pujadata->package->title) ?? '---'}}
+                                                    </a>
+                                                @endif
                                             </td>
 
-                                            @if(empty($pujadata->astrologer->name))
                                             <td class="text-center">
-                                                Link will be available soon
+                                                @if(!empty($pujadata->group_puja_id))
+                                                    @if(!empty($pujadata->groupPuja->zoom_link))
+                                                        <a href="{{ $pujadata->groupPuja->zoom_link }}" target="_blank" class="puja-brodcast-btn">Join <span class="blinking-text">Live</span></a>
+                                                    @else
+                                                        Link will be available soon
+                                                    @endif
+                                                @else
+                                                    @if(empty($pujadata->astrologer->name))
+                                                        Link will be available soon
+                                                    @else
+                                                        {!! $pujadata->pujabroadcast !!}
+                                                    @endif
+                                                @endif
                                             </td>
-                                            @else
-                                            <td class="text-center">
-                                                {!! $pujadata->pujabroadcast !!}
-                                            </td>
-                                            @endif
                                              <td class="text-center">
                                                  @php
                                                     // Assuming $pujadata->puja_start_datetime and $pujadata->puja_end_datetime are in the format 'Y-m-d H:i:s'

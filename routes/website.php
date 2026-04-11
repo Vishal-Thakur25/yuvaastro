@@ -258,6 +258,7 @@ Route::get('puja-details/{slug}', [FrontendPujaController::class, 'pujaDetails']
 Route::get('group-puja/category/list', [FrontendGroupPujaController::class, 'groupPujaCategory'])->name('front.groupPujaCategory');
 Route::get('group-puja-list/{id}', [FrontendGroupPujaController::class, 'groupPujaList'])->name('front.groupPujaList');
 Route::get('group-puja-details/{slug}', [FrontendGroupPujaController::class, 'groupPujaDetails'])->name('front.groupPujaDetails');
+Route::get('group-puja/checkout/{slug}/{id}', [FrontendPujaController::class, 'groupPujacheckout'])->name('front.groupPujacheckout');
 
 Route::get('/puja/checkout/{slug}/{id}/{package_id?}', [FrontendPujaController::class, 'pujacheckout'])->name('front.pujacheckout');
 Route::post('userPujaOrder/add', [FrontendPujaController::class, 'addUserPujaOrder'])->name('front.addUserPujaOrder');

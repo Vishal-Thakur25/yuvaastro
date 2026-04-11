@@ -23,17 +23,15 @@ class GroupPuja extends Model
         'created_by',
         'puja_price',
         'category_id',
+        'zoom_link',
+        'extra_images',
     ];
 
     protected $casts = [
         'puja_start_time' => 'datetime',
         'puja_status' => 'boolean',
+        'extra_images' => 'array',
     ];
-
-    public function packages()
-    {
-        return collect();
-    }
 
     public function category()
     {

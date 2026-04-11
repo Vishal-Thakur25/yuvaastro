@@ -137,23 +137,19 @@ class PujaController extends Controller
             $PujaDetails->packages = $PujaDetails->package()->where('id', $package_id)->first();
         }
 
-        // dd($PujaDetails->packages->id);
         $userId = authcheck()['id'];
 
-        // $pujaAstrologer=PujaOrder::findOrFail($id);
         $getOrderAddressed = OrderAddress::query()
             ->where('userId', '=', $userId);
-        // dd($getOrderAddressed);
 
-        if ($s = $request->input(key: 's')) {
-            $getOrderAddressed->whereRaw(sql: "name LIKE '%" . $s . "%' ");
+        if ($s = $request->input('s')) {
+            $getOrderAddressed->whereRaw("name LIKE '%" . $s . "%' ");
         }
         $getOrderAddressed = $getOrderAddressed->get();
 
         $gstPercentage = DB::table('systemflag')->where('name', 'Gst')->value('value') ?? 0;
         $basePrice = $PujaDetails->packages->package_price ?? $PujaDetails->puja_price;
         
-        // Adjust basePrice if international
         $user = authcheck();
         $country_check = User::where('id', $user['id'] ?? 0)
             ->where(function($q) { $q->where('countryCode', '+91')->orWhere('countryCode', '91'); })
@@ -181,6 +177,64 @@ class PujaController extends Controller
             'basePrice' => $basePrice,
             'getOrderAddressed' => $getOrderAddressed,
             'token' => $token
+        ]);
+    }
+
+    public function groupPujacheckout(Request $request, $slug, $id)
+    {
+        Artisan::call('cache:clear');
+        if (!authcheck())
+            return redirect()->route('front.home');
+
+        $PujaDetails = GroupPuja::findOrFail($id);
+        // Map GroupPuja fields for view compatibility
+        $PujaDetails->puja_title = $PujaDetails->puja_name;
+        $PujaDetails->puja_start_datetime = $PujaDetails->puja_start_time;
+        $PujaDetails->puja_images = $PujaDetails->puja_image ? [$PujaDetails->puja_image] : [];
+        
+        $astrologer = null; // Group pujas are admin-managed, no specific astrologer
+
+        $userId = authcheck()['id'];
+
+        $getOrderAddressed = OrderAddress::query()
+            ->where('userId', '=', $userId);
+
+        if ($s = $request->input('s')) {
+            $getOrderAddressed->whereRaw("name LIKE '%" . $s . "%' ");
+        }
+        $getOrderAddressed = $getOrderAddressed->get();
+
+        $gstPercentage = DB::table('systemflag')->where('name', 'Gst')->value('value') ?? 0;
+        $basePrice = $PujaDetails->puja_price;
+        
+        $user = authcheck();
+        $country_check = User::where('id', $user['id'] ?? 0)
+            ->where(function($q) { $q->where('countryCode', '+91')->orWhere('countryCode', '91'); })
+            ->first();
+        $conv_rate = DB::table('systemflag')->where('name', 'UsdtoInr')->value('value') ?? 1;
+        
+        if(!$country_check && $basePrice) {
+            $basePrice = convertusdtoinr($basePrice, $conv_rate);
+        }
+
+        $gstAmount = ($basePrice * $gstPercentage) / 100;
+        $totalAmount = $basePrice + $gstAmount;
+        $currency = SystemFlag::where('name', 'currencySymbol')->first();
+
+        $session = new HttpSession();
+        $token = $session->get('token');
+
+        return view('frontend.pages.puja-checkout', [
+            'PujaDetails' => $PujaDetails,
+            'astrologer' => $astrologer,
+            'currency' => $currency,
+            'gstPercentage' => $gstPercentage,
+            'gstAmount' => $gstAmount,
+            'totalAmount' => $totalAmount,
+            'basePrice' => $basePrice,
+            'getOrderAddressed' => $getOrderAddressed,
+            'token' => $token,
+            'isGroup' => true
         ]);
     }
 
@@ -230,7 +284,11 @@ class PujaController extends Controller
 
         $gstPercentage = DB::table('systemflag')->where('name', 'Gst')->value('value') ?? 0;
         
-        if ($req->packageId) {
+        if ($req->group_puja_id) {
+            $groupPuja = GroupPuja::findOrFail($req->group_puja_id);
+            $payableAmount = $groupPuja->puja_price;
+            $payableAmount = $user_country ? $payableAmount : convertusdtoinr($payableAmount, $conversion_rate);
+        } elseif ($req->packageId) {
             $Pujapackage = Pujapackage::findOrFail($req->packageId);
             $payableAmount = $Pujapackage->package_price;
             $payableAmount = $user_country ? $payableAmount : convertusdtoinr($payableAmount, $conversion_rate);

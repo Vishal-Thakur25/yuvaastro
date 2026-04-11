@@ -101,11 +101,34 @@ $walletIcon = systemflag('wallet');
         .breadcrumb-banner {
             display: none !important;
         }
-      
 
-        /* Ensure space for fixed header on internal pages */
+        /* Direct adjustment for navbar and body when announcement bar is present */
+        <?php
+            $hasTicker = (systemflag('donation_customer_name') && systemflag('donation_display_amount'));
+            $tickerHeight = $hasTicker ? '45px' : '0px';
+            $tickerHeightMobile = $hasTicker ? '48px' : '0px';
+        ?>
+
+        :root {
+            --ticker-height: <?php echo e($tickerHeight); ?>;
+        }
+
+        @media (max-width: 768px) {
+            :root {
+                --ticker-height: <?php echo e($tickerHeightMobile); ?>;
+            }
+        }
+
+        nav.navbar.top-navbar {
+            top: var(--ticker-height) !important;
+        }
+
         body.non-home-page-layout {
-            padding-top: 90px !important; 
+            padding-top: calc(90px + var(--ticker-height)) !important; 
+        }
+
+        body.home-page-layout {
+            padding-top: var(--ticker-height) !important;
         }
     </style>
 
@@ -125,26 +148,18 @@ $walletIcon = systemflag('wallet');
 <?php echo $__env->make('frontend.layout.footer', \Illuminate\Support\Arr::except(get_defined_vars(), ['__data', '__path']))->render(); ?>
 <?php echo $__env->make('frontend.components.donation-modal', \Illuminate\Support\Arr::except(get_defined_vars(), ['__data', '__path']))->render(); ?>
 
-<?php echo $__env->yieldContent('scripts'); ?>
 
-
-<script
-    src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/astroway/js/carousel/owl.carousel.min.js')); ?>">
-</script>
-<script src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/astroway/js/carousel/owl.carousel.js')); ?>">
-</script>
+<script src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/astroway/js/carousel/owl.carousel.min.js')); ?>"></script>
 <script src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/astroway/js/popper.min.js')); ?>"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
 <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 <script src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/astroway/js/bootstrap.min.js')); ?>"></script>
-<script src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/astroway/js/popper.min.js')); ?>"></script>
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/js/momentum.js')); ?>"></script>
 <script src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/js/bootstrap-datepicker.min.js')); ?>"></script>
 <script src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/js/js.cookie.min.js')); ?>"></script>
-<script async src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/bundle/js/AfterLoginJs.js')); ?>">
-</script>
+<script async src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/bundle/js/AfterLoginJs.js')); ?>"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sweetalert2/11.10.8/sweetalert2.min.js"
     integrity="sha512-FbWDiO6LEOsPMMxeEvwrJPNzc0cinzzC0cB/+I2NFlfBPFlZJ3JHSYJBtdK7PhMn0VQlCY1qxflEG+rplMwGUg=="
     crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -233,5 +248,7 @@ document.addEventListener('scroll', function() {
 });
 </script>
 
+
+<?php echo $__env->yieldContent('scripts'); ?>
 </html>
 <?php /**PATH C:\Users\Vishal Singh\Downloads\yuvaastroupdate\resources\views/frontend/layout/master.blade.php ENDPATH**/ ?>

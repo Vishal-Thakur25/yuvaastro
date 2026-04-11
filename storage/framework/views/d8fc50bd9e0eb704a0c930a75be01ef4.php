@@ -495,16 +495,20 @@ $authUserInitial = Str::upper(Str::substr(trim($authUserName), 0, 1)) ?: 'U';
         /* box-shadow: 0 2px 10px rgba(0,0,0,0.2); */
         border-bottom: none;
     }
+    .astroway-logo-text{
+        font-size:30px !important;
+    }
 
     /* Transition for text colors */
-    .nav-link, .astroway-logo-text, .astroway-logo-subtext {
+    .nav-link, .astroway-logo-subtext {
+        font-size:10px !important;
         transition: color 0.3s ease-in-out;
     }
 
     /* Default links white on transparent */
     nav.navbar.navbar-expand-lg.navbar-light.top-navbar .nav-link,
-    nav.navbar.navbar-expand-lg.navbar-light.top-navbar .astroway-logo-text,
-    nav.navbar.navbar-expand-lg.navbar-light.top-navbar .astroway-logo-subtext {
+    nav.navbar.navbar-expand-lg.navbar-light.top-navbar ,
+    nav.navbar.navbar-expand-lg.navbar-light.top-navbar {
         color: #ffffff !important;
         font-size: 14px !important;
     }

@@ -61,6 +61,11 @@ class GroupPujaController extends Controller
                 'puja_start_time' => 'nullable|date',
                 'puja_benefits' => 'nullable|string',
                 'puja_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+                'puja_price' => 'required|numeric|min:0',
+                'category_id' => 'nullable|integer',
+                'zoom_link' => 'nullable|url',
+                'extra_images' => 'nullable|array|max:3',
+                'extra_images.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
             ]);
 
             if ($validator->fails()) {
@@ -78,6 +83,19 @@ class GroupPujaController extends Controller
                 $extension = $file->getClientOriginalExtension() ?? 'png';
                 $imageName = 'group_puja_' . time() . rand() . '.' . $extension;
                 $imagePath = StorageHelper::uploadToActiveStorage($imageContent, $imageName, 'group_puja_images');
+            }
+
+            $extraImagePaths = [];
+            if ($request->hasFile('extra_images')) {
+                foreach ($request->file('extra_images') as $file) {
+                    if (count($extraImagePaths) >= 3) {
+                        break;
+                    }
+                    $imageContent = file_get_contents($file->getRealPath());
+                    $extension = $file->getClientOriginalExtension() ?? 'png';
+                    $imageName = 'group_puja_extra_' . time() . rand() . '.' . $extension;
+                    $extraImagePaths[] = StorageHelper::uploadToActiveStorage($imageContent, $imageName, 'group_puja_images');
+                }
             }
 
             $slug = Str::slug($request->puja_name, '-');
@@ -99,6 +117,10 @@ class GroupPujaController extends Controller
                 'puja_image' => $imagePath,
                 'puja_status' => 1,
                 'created_by' => 'admin',
+                'puja_price' => $request->puja_price,
+                'category_id' => $request->category_id,
+                'zoom_link' => $request->zoom_link,
+                'extra_images' => $extraImagePaths,
             ]);
 
             return redirect()->route('group-puja-list')->with('success', 'Group Puja added successfully!');
@@ -131,6 +153,11 @@ class GroupPujaController extends Controller
                 'puja_start_time' => 'nullable|date',
                 'puja_benefits' => 'nullable|string',
                 'puja_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+                'puja_price' => 'required|numeric|min:0',
+                'category_id' => 'nullable|integer',
+                'zoom_link' => 'nullable|url',
+                'extra_images' => 'nullable|array|max:3',
+                'extra_images.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
             ]);
 
             if ($validator->fails()) {
@@ -153,6 +180,23 @@ class GroupPujaController extends Controller
                 $imagePath = StorageHelper::uploadToActiveStorage($imageContent, $imageName, 'group_puja_images');
             }
 
+            $extraImagePaths = $groupPuja->extra_images ?? [];
+            if ($request->hasFile('extra_images')) {
+                foreach ($extraImagePaths as $oldExtraPath) {
+                    $this->deletePujaImage($oldExtraPath);
+                }
+                $extraImagePaths = [];
+                foreach ($request->file('extra_images') as $file) {
+                    if (count($extraImagePaths) >= 3) {
+                        break;
+                    }
+                    $imageContent = file_get_contents($file->getRealPath());
+                    $extension = $file->getClientOriginalExtension() ?? 'png';
+                    $imageName = 'group_puja_extra_' . time() . rand() . '.' . $extension;
+                    $extraImagePaths[] = StorageHelper::uploadToActiveStorage($imageContent, $imageName, 'group_puja_images');
+                }
+            }
+
             $slug = Str::slug($request->puja_name, '-');
             $originalSlug = $slug;
             $counter = 1;
@@ -170,6 +214,10 @@ class GroupPujaController extends Controller
                 'puja_start_time' => $request->puja_start_time ? Carbon::parse($request->puja_start_time) : null,
                 'puja_benefits' => $request->puja_benefits,
                 'puja_image' => $imagePath,
+                'puja_price' => $request->puja_price,
+                'category_id' => $request->category_id,
+                'zoom_link' => $request->zoom_link,
+                'extra_images' => $extraImagePaths,
             ]);
 
             return redirect()->route('group-puja-list')->with('success', 'Group Puja updated successfully!');
@@ -205,6 +253,11 @@ class GroupPujaController extends Controller
             $groupPuja = GroupPuja::find($request->del_id);
             if ($groupPuja) {
                 $this->deletePujaImage($groupPuja->puja_image);
+                if (!empty($groupPuja->extra_images)) {
+                    foreach ($groupPuja->extra_images as $extraPath) {
+                        $this->deletePujaImage($extraPath);
+                    }
+                }
                 $groupPuja->delete();
             }
 

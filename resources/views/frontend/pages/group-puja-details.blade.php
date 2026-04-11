@@ -39,17 +39,17 @@
 
     .puja-main-img-wrapper {
         width: 100%;
+        height: 50%;
         border-radius: 20px;
         overflow: hidden;
         aspect-ratio: 4/3;
-        border: 1px solid var(--puja-border);
-        background: #f8f9fa;
+       
     }
 
     .puja-main-img-wrapper img {
         width: 100%;
         height: 100%;
-        object-fit: cover;
+        object-fit: contain;
         transition: transform 0.5s ease;
     }
 
@@ -353,10 +353,14 @@
                 
                 <div class="puja-thumb-strip">
                     <img class="puja-thumb active" src="{{ $imageUrl }}" onclick="changeImage(this.src, this)">
-                    {{-- Placeholder thumbnails for design --}}
-                    <img class="puja-thumb" src="https://images.unsplash.com/photo-1545653771-96898d970929?q=80&w=200&h=200&auto=format&fit=crop" onclick="changeImage(this.src, this)">
-                    <img class="puja-thumb" src="https://images.unsplash.com/photo-1594132474322-953e5e1e5f88?q=80&w=200&h=200&auto=format&fit=crop" onclick="changeImage(this.src, this)">
-                    <img class="puja-thumb" src="https://images.unsplash.com/photo-1606293926075-69a00dbfde81?q=80&w=200&h=200&auto=format&fit=crop" onclick="changeImage(this.src, this)">
+                    @if(!empty($groupPuja->extra_images))
+                        @foreach($groupPuja->extra_images as $extraImg)
+                            @php
+                                $extraUrl = \Illuminate\Support\Str::startsWith($extraImg, ['http://', 'https://']) ? $extraImg : asset($extraImg);
+                            @endphp
+                            <img class="puja-thumb" src="{{ $extraUrl }}" onclick="changeImage(this.src, this)">
+                        @endforeach
+                    @endif
                 </div>
             </div>
 
@@ -416,8 +420,19 @@
                 </div>
                 @endif
 
+                <div class="social-proof">
+                    <div class="avatar-stack">
+                        <img src="https://i.pravatar.cc/100?u=12" alt="user">
+                        <img src="https://i.pravatar.cc/100?u=24" alt="user">
+                        <img src="https://i.pravatar.cc/100?u=36" alt="user">
+                    </div>
+                    <div class="proof-text">
+                        <strong>1,248+</strong> Devotees already booked this Puja
+                    </div>
+                </div>
+
                 <div class="action-group">
-                    <a href="{{ route('front.pujacheckout', ['slug' => $groupPuja->slug, 'id' => $groupPuja->id]) }}" class="btn-participate">
+                    <a href="{{ route('front.groupPujacheckout', ['slug' => $groupPuja->slug, 'id' => $groupPuja->id]) }}" class="btn-participate">
                         Participate Now
                     </a>
                     <a href="#" class="share-link">
@@ -447,12 +462,12 @@
 
             <div class="social-proof">
                 <div class="avatar-stack">
-                    <img src="https://i.pravatar.cc/100?u=1" alt="user">
-                    <img src="https://i.pravatar.cc/100?u=2" alt="user">
-                    <img src="https://i.pravatar.cc/100?u=3" alt="user">
+                    <img src="https://i.pravatar.cc/100?u=12" alt="user">
+                    <img src="https://i.pravatar.cc/100?u=24" alt="user">
+                    <img src="https://i.pravatar.cc/100?u=36" alt="user">
                 </div>
                 <div class="proof-text">
-                    <strong>3,125</strong> Devotees already booked this Puja
+                    <strong>1,248+</strong> Devotees already booked this Puja
                 </div>
             </div>
         </div>

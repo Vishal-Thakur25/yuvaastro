@@ -407,7 +407,7 @@ public function store(Request $request)
                     $page = $request->page ?? 1;
                     $paginationStart = ($page - 1) * $this->limit;
 
-                    $query = PujaOrder::with('user');
+                    $query = PujaOrder::with('user')->whereNull('group_puja_id');
                     $userCount = $query->count();
                     $totalPages = ceil($userCount / $this->limit);
                     $totalRecords = $userCount;
@@ -449,6 +449,57 @@ public function store(Request $request)
                                        ->first();
 
                     return view('pages.puja-order', compact('pujaOrderlist',  'totalPages', 'totalRecords', 'start', 'end', 'page','currency','astrologers','from_date', 'to_date'));
+                } else {
+                    return redirect(LOGINPATH);
+                }
+            } catch (Exception $e) {
+                return dd($e->getMessage());
+            }
+        }
+
+        public function getGroupPujaOrderList(Request $request)
+        {
+            try {
+                if (Auth::guard('web')->check()) {
+                    $page = $request->page ?? 1;
+                    $paginationStart = ($page - 1) * $this->limit;
+
+                    $query = PujaOrder::with(['user', 'groupPuja'])->whereNotNull('group_puja_id');
+                    
+                    // Clone query for counting records
+                    $countQuery = clone $query;
+                    // Date filter
+                    $from_date = $request->from_date ?? null;
+                    $to_date = $request->to_date ?? null;
+
+                    if ($from_date && $to_date) {
+                        $query->whereBetween('created_at', [$from_date . ' 00:00:00', $to_date . ' 23:59:59']);
+                        $countQuery->whereBetween('created_at', [$from_date . ' 00:00:00', $to_date . ' 23:59:59']);
+                    } elseif ($from_date) {
+                        $query->where('created_at', '>=', $from_date . ' 00:00:00');
+                        $countQuery->where('created_at', '>=', $from_date . ' 00:00:00');
+                    } elseif ($to_date) {
+                        $query->where('created_at', '<=', $to_date . ' 23:59:59');
+                        $countQuery->where('created_at', '<=', $to_date . ' 23:59:59');
+                    }
+
+                    $userCount = $query->count();
+                    $totalPages = ceil($userCount / $this->limit);
+                    $totalRecords = $userCount;
+                    $start = ($this->limit * ($page - 1)) + 1;
+                    $end = min(($this->limit * $page), $totalRecords);
+
+                    $pujaOrderlist = $query->orderBy('created_at', 'desc')
+                        ->skip($paginationStart)
+                        ->take($this->limit)
+                        ->get();
+
+                    $currency = DB::table('systemflag')
+                        ->where('name', 'currencySymbol')
+                        ->select('value')
+                        ->first();
+
+                    return view('pages.group-puja-order', compact('pujaOrderlist', 'totalPages', 'totalRecords', 'start', 'end', 'page', 'currency', 'from_date', 'to_date'));
                 } else {
                     return redirect(LOGINPATH);
                 }

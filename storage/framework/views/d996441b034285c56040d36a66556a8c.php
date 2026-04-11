@@ -59,6 +59,28 @@
                         <textarea name="puja_benefits" id="puja_benefits" class="form-control w-full" rows="4" placeholder="Enter puja benefits"><?php echo e(old('puja_benefits', @$groupPuja->puja_benefits)); ?></textarea>
                     </div>
 
+                    <div class="mt-5">
+                        <label for="extra_images" class="form-label">Extra Images (Max 3)</label>
+                        <input type="file" name="extra_images[]" id="extra_images" class="form-control w-full" accept="image/*" multiple>
+                        <small class="text-slate-500">Optional. You can upload up to 3 additional gallery images.</small>
+                    </div>
+
+                    <?php if(isset($groupPuja) && !empty($groupPuja->extra_images)): ?>
+                        <div class="mt-5">
+                            <label class="form-label">Current Extra Images</label>
+                            <div class="flex flex-wrap gap-4 mt-2">
+                                <?php $__currentLoopData = $groupPuja->extra_images; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $extraImg): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                    <?php
+                                        $extraUrl = \Illuminate\Support\Str::startsWith($extraImg, ['http://', 'https://']) ? $extraImg : asset($extraImg);
+                                    ?>
+                                    <div class="relative">
+                                        <img src="<?php echo e($extraUrl); ?>" style="width: 100px; height: 100px; object-fit: cover; border-radius: 8px;" class="border border-slate-200">
+                                    </div>
+                                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
                     <?php if(isset($groupPuja) && $groupPuja->puja_image): ?>
                         <div class="mt-5">
                             <label class="form-label">Current Image</label>

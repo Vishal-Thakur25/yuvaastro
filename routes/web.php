@@ -651,6 +651,7 @@ Route::group(['middleware' => ['web']], function () use($professionTitle) {
     Route::get('group-puja/view/{id}', [GroupPujaController::class, 'viewGroupPuja'])->name('view-group-puja');
 
     Route::get('puja-order-list', [PujaController::class, 'getPujaOrderList'])->name('puja-order-list');
+    Route::get('group-puja-order-list', [PujaController::class, 'getGroupPujaOrderList'])->name('group-puja-order-list');
     Route::post('/update-puja-order', [PujaController::class, 'PujaOrderupdate'])->name('puja-order.update');
 
     Route::get('exotelReport', [ReportController::class, 'exotelReport'])->name('exotel-report-list');
