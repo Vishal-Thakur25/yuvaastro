@@ -427,7 +427,17 @@ function PlacePujaOrder($req, $user_id)
     $req = collect($req)->toArray();
     // dd($req);
     // Fetch necessary details from the database
-    $pujaDetails = Puja::findOrFail($req['pujaId']);
+    // Fetch necessary details from the database
+    if (!empty($req['group_puja_id'])) {
+        $pujaDetails = GroupPuja::findOrFail($req['group_puja_id']);
+        // Map GroupPuja fields to match expected Puja fields for consistency
+        $pujaDetails->puja_title = $pujaDetails->puja_name;
+        $pujaDetails->puja_start_datetime = $pujaDetails->puja_start_time;
+        $pujaDetails->puja_end_datetime = $pujaDetails->puja_start_time ? $pujaDetails->puja_start_time->addHours(2) : null;
+    } else {
+        $pujaDetails = Puja::findOrFail($req['pujaId']);
+    }
+
     $pujaPackage = null;
     if (!empty($req['packageId'])) {
         $pujaPackage = Pujapackage::findOrFail($req['packageId']);
@@ -526,6 +536,7 @@ function PlacePujaOrder($req, $user_id)
         'user_id' => $user_id,
         'astrologer_id' => $req['astrologer_id'],
         'puja_id' => $req['pujaId'],
+        'group_puja_id' => isset($req['group_puja_id']) ? $req['group_puja_id'] : null,
         'puja_name' => $pujaDetails->puja_title,
         'package_id' => isset($req['packageId']) ? $req['packageId'] : 0,
         'package_name' => $pujaPackage ? $pujaPackage->title : null,
