@@ -51,32 +51,49 @@ class ProductController extends Controller
 
     public function getproducts(Request $request)
     {
-
         Artisan::call('cache:clear');
         $getproductCategory = $this->getInternalProductCategory();
 
-        // Determine the current page from the request
-        $productCategoryId = (int)$request->productCategoryId;
+        $productCategoryId = $request->productCategoryId ? (int)$request->productCategoryId : ($getproductCategory[0]['id'] ?? null);
+        $productSubCategoryId = $request->productSubCategoryId ? (int)$request->productSubCategoryId : null;
         $searchTerm = $request->input('s');
 
+        $subCategories = [];
+        if ($productCategoryId) {
+            $subCategories = \App\Models\UserModel\ProductSubCategory::where('product_category_id', $productCategoryId)
+                ->where('isActive', 1)
+                ->get();
+            
+            // If no subcategory selected, and we have subcategories, pick the first one by default
+            if (!$productSubCategoryId && count($subCategories) > 0) {
+                $productSubCategoryId = $subCategories[0]->id;
+            }
+        }
 
         $getsystemflag = SystemFlag::all();
         $currency = $getsystemflag->where('name', 'currencySymbol')->first();
 
-
         $productlist = Product::query();
-        if ($request->productCategoryId) {
-            $productlist->where('productCategoryId', '=', $request->productCategoryId);
+        if ($productSubCategoryId) {
+            $productlist->where('productSubCategoryId', '=', $productSubCategoryId);
+        } elseif ($productCategoryId) {
+            $productlist->where('productCategoryId', '=', $productCategoryId);
         }
+
+        if ($searchTerm) {
+            $productlist->where('name', 'LIKE', '%' . $searchTerm . '%');
+        }
+
         $productlist = $productlist->where('isActive', 1)
-    ->whereNotNull('id') // safety (optional)
-    ->orderBy('created_at', 'desc')
-    ->paginate(16);
-            
+            ->whereNotNull('id')
+            ->orderBy('created_at', 'desc')
+            ->paginate(16);
 
         return view('frontend.pages.products', [
             'getproductCategory' => $getproductCategory,
+            'subCategories' => $subCategories,
             'productCategoryId' => $productCategoryId,
+            'productSubCategoryId' => $productSubCategoryId,
             'searchTerm' => $searchTerm,
             'currency' => $currency,
             'productlist' => $productlist,

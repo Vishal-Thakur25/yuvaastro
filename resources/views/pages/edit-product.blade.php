@@ -28,7 +28,7 @@
                                 </div>
                                 <div class="col-span-6">
                                     <label for="productCategoryId" class="form-label">Product Category</label>
-                                    <select class="form-control" id="productCategoryId" name="productCategoryId">
+                                    <select class="form-control" id="productCategoryId" name="productCategoryId" onchange="fetchSubCategories(this.value)">
                                         <option disabled selected value="">--Select Category--</option>
                                         @foreach ($result as $category)
                                             <option value="{{ $category['id'] }}"
@@ -36,6 +36,15 @@
                                                 {{ $category['name'] }}
                                             </option>
                                         @endforeach
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="sm:grid grid-cols-12 gap-2 mt-3">
+                                <div class="col-span-12">
+                                    <label for="productSubCategoryId" class="form-label">Product Sub Category</label>
+                                    <select class="form-control" id="productSubCategoryId" name="productSubCategoryId">
+                                        <option value="">--Select Sub Category--</option>
                                     </select>
                                 </div>
                             </div>
@@ -236,6 +245,29 @@
                 e.preventDefault();
             }
         }
+        function fetchSubCategories(categoryId, selectedSubId = null) {
+            if(!categoryId) return;
+            
+            jQuery.ajax({
+                url: "{{ route('getSubCategories') }}",
+                type: 'GET',
+                data: { category_id: categoryId },
+                success: function(data) {
+                    let html = '<option value="">--Select Sub Category--</option>';
+                    data.forEach(function(subcat) {
+                        let selected = (selectedSubId && subcat.id == selectedSubId) ? 'selected' : '';
+                        html += `<option value="${subcat.id}" ${selected}>${subcat.name}</option>`;
+                    });
+                    $('#productSubCategoryId').html(html);
+                }
+            });
+        }
+
+        @if($product->productCategoryId)
+            window.onload = function() {
+                fetchSubCategories({{ $product->productCategoryId }}, {{ $product->productSubCategoryId ?? 'null' }});
+            };
+        @endif
     </script>
     <script>
       window.addEventListener('load', function() {

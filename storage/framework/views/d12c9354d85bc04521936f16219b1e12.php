@@ -12,18 +12,42 @@
       </p>
     </div>
 
-    <!-- Category Filter -->
-    <div class="col-sm-12 col-md-3 d-md-flex nowrap align-items-center pl-md-0 pt-2 pb-2 ml-auto" id="filterproductCategory">
-      <select name="productCategoryId" onchange="onFilterProductCategoryList()" class="form-control font13 rounded shadow-sm border-0" id="psychicCategories">
-        <option value="0" <?php echo e($productCategoryId == '0' ? 'selected' : ''); ?>>Select Category</option>
+    <!-- Category Slider -->
+    <div class="category-wrapper mb-4 mt-2">
+      <div class="category-slider">
+        <a href="<?php echo e(route('front.getproducts', ['productCategoryId' => 0])); ?>" 
+           class="category-item <?php echo e($productCategoryId == 0 ? 'active' : ''); ?>">
+          <div class="category-icon-box">
+             <i class="fa fa-th-large"></i>
+          </div>
+          <span>All</span>
+        </a>
         <?php $__currentLoopData = $getproductCategory['recordList']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $category): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-          <option value="<?php echo e($category['id']); ?>" <?php echo e($productCategoryId == $category['id'] ? 'selected' : ''); ?>>
-            <?php echo e($category['name']); ?>
-
-          </option>
+          <a href="<?php echo e(route('front.getproducts', ['productCategoryId' => $category['id']])); ?>" 
+             class="category-item <?php echo e($productCategoryId == $category['id'] ? 'active' : ''); ?>">
+            <div class="category-icon-box">
+               <img src="<?php echo e(full_asset_path($category['categoryImage'])); ?>" alt="<?php echo e($category['name']); ?>" onerror="this.src='/build/assets/images/person.png'">
+            </div>
+            <span><?php echo e($category['name']); ?></span>
+          </a>
         <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
-      </select>
+      </div>
     </div>
+
+    <!-- Subcategory Pills -->
+    <?php if(count($subCategories) > 0): ?>
+    <div class="subcategory-wrapper mb-4">
+      <div class="subcategory-list">
+        <?php $__currentLoopData = $subCategories; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $subcat): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+          <a href="<?php echo e(route('front.getproducts', ['productCategoryId' => $productCategoryId, 'productSubCategoryId' => $subcat->id])); ?>" 
+             class="subcategory-pill <?php echo e($productSubCategoryId == $subcat->id ? 'active' : ''); ?>">
+             <?php echo e($subcat->name); ?>
+
+          </a>
+        <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+      </div>
+    </div>
+    <?php endif; ?>
 
     <!-- Products Grid -->
     <div class="row row-cols-2 row-cols-md-4 row-cols-lg-4 g-4 mt-4">
@@ -85,6 +109,113 @@
 </div>
 
 <style>
+    .category-wrapper {
+        overflow-x: auto;
+        white-space: nowrap;
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+        padding-bottom: 10px;
+    }
+    .category-wrapper::-webkit-scrollbar { display: none; }
+    
+    .category-slider {
+        display: flex;
+        gap: 20px;
+        padding: 5px 2px;
+    }
+    
+    .category-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-decoration: none !important;
+        color: #555;
+        transition: all 0.3s ease;
+        min-width: 80px;
+    }
+    
+    .category-icon-box {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        background: #f8f9fa;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 8px;
+        border: 2px solid transparent;
+        transition: all 0.3s ease;
+        overflow: hidden;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    }
+    
+    .category-icon-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    
+    .category-icon-box i {
+        font-size: 24px;
+        color: #6f42c1;
+    }
+    
+    .category-item span {
+        font-size: 13px;
+        font-weight: 600;
+        text-align: center;
+    }
+    
+    .category-item.active .category-icon-box {
+        border-color: #6f42c1;
+        background: #fff;
+        transform: translateY(-3px);
+        box-shadow: 0 6px 15px rgba(111, 66, 193, 0.2);
+    }
+    
+    .category-item.active span {
+        color: #6f42c1;
+    }
+    
+    /* Subcategory Styles */
+    .subcategory-wrapper {
+        overflow-x: auto;
+        white-space: nowrap;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        padding: 5px 0;
+    }
+    .subcategory-wrapper::-webkit-scrollbar { display: none; }
+    
+    .subcategory-list {
+        display: flex;
+        gap: 12px;
+    }
+    
+    .subcategory-pill {
+        padding: 8px 18px;
+        background: #f1f3f5;
+        color: #495057;
+        border-radius: 50px;
+        font-size: 13px;
+        font-weight: 500;
+        text-decoration: none !important;
+        transition: all 0.2s ease;
+        border: 1px solid #e9ecef;
+    }
+    
+    .subcategory-pill:hover {
+        background: #e9ecef;
+        color: #212529;
+    }
+    
+    .subcategory-pill.active {
+        background: #6f42c1;
+        color: #fff;
+        border-color: #6f42c1;
+        box-shadow: 0 4px 10px rgba(111, 66, 193, 0.2);
+    }
+
     .ib-product-card {
         background: #fff; border: 1px solid #e2d9f3; border-radius: 12px;
         overflow: hidden; transition: all 0.3s ease; height: 100%; width: 100%;

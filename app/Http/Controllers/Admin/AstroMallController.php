@@ -126,14 +126,144 @@ class AstroMallController extends Controller
         }
     }
 
+    // Subcategories management
+    public function getProductSubCategories(Request $request)
+    {
+        try {
+            if (Auth::guard('web')->check()) {
+                $page = $request->page ? $request->page : 1;
+                $paginationStart = ($page - 1) * $this->limit;
+                
+                $query = \App\Models\UserModel\ProductSubCategory::with('category');
+                
+                $searchString = $request->searchString ? $request->searchString : null;
+                if ($searchString) {
+                    $query->where('name', 'LIKE', '%' . $searchString . '%');
+                }
+                
+                $totalRecords = $query->count();
+                $subCategories = $query->orderBy('id', 'DESC')
+                    ->skip($paginationStart)
+                    ->take($this->limit)
+                    ->get();
+                
+                $totalPages = ceil($totalRecords / $this->limit);
+                $start = ($this->limit * ($page - 1)) + 1;
+                $end = min(($this->limit * ($page - 1)) + $this->limit, $totalRecords);
+                
+                $categories = ProductCategory::where('isActive', 1)->get();
+                
+                return view('pages.productSubCategory', compact('subCategories', 'categories', 'searchString', 'totalPages', 'totalRecords', 'start', 'end', 'page'));
+            } else {
+                return redirect(LOGINPATH);
+            }
+        } catch (\Exception $e) {
+            return dd($e->getMessage());
+        }
+    }
+
+    public function addProductSubCategoryApi(Request $req)
+    {
+        try {
+            if (Auth::guard('web')->check()) {
+                $validator = Validator::make($req->all(), [
+                    'name' => 'required',
+                    'product_category_id' => 'required',
+                    'subCategoryImage' => 'nullable|image',
+                ]);
+                
+                if ($validator->fails()) {
+                    return response()->json(['error' => $validator->getMessageBag()->toArray()]);
+                }
+
+                $path = null;
+                if ($req->hasFile('subCategoryImage')) {
+                    $imageContent = file_get_contents($req->file('subCategoryImage')->getRealPath());
+                    $extension = $req->file('subCategoryImage')->getClientOriginalExtension() ?? 'png';
+                    $time = Carbon::now()->timestamp;
+                    $imageName = 'subcatimg_' . $time . '.' . $extension;
+                    $path = StorageHelper::uploadToActiveStorage($imageContent, $imageName, 'subCategoryImage');
+                }
+
+                \App\Models\UserModel\ProductSubCategory::create([
+                    'name' => $req->name,
+                    'product_category_id' => $req->product_category_id,
+                    'subCategoryImage' => $path,
+                    'isActive' => 1,
+                    'createdBy' => Auth::user()->id,
+                    'modifiedBy' => Auth::user()->id,
+                ]);
+
+                return response()->json(['success' => 'Subcategory added successfully']);
+            } else {
+                return response()->json(['error' => 'Unauthorized'], 401);
+            }
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function editProductSubCategoryApi(Request $request)
+    {
+        try {
+            if (Auth::guard('web')->check()) {
+                $subCategory = \App\Models\UserModel\ProductSubCategory::find($request->filed_id);
+                if (!$subCategory) {
+                    return response()->json(['error' => 'Subcategory not found'], 404);
+                }
+
+                $path = $subCategory->subCategoryImage;
+                if ($request->hasFile('subCategoryImage')) {
+                    $imageContent = file_get_contents($request->file('subCategoryImage')->getRealPath());
+                    $extension = $request->file('subCategoryImage')->getClientOriginalExtension() ?? 'png';
+                    $time = Carbon::now()->timestamp;
+                    $imageName = 'subcatimg_' . $time . '.' . $extension;
+                    $path = StorageHelper::uploadToActiveStorage($imageContent, $imageName, 'subCategoryImage');
+                }
+
+                $subCategory->update([
+                    'name' => $request->name,
+                    'product_category_id' => $request->product_category_id,
+                    'subCategoryImage' => $path,
+                    'modifiedBy' => Auth::user()->id,
+                ]);
+
+                return redirect()->back()->with('success', 'Subcategory updated successfully');
+            } else {
+                return redirect(LOGINPATH);
+            }
+        } catch (\Exception $e) {
+            return dd($e->getMessage());
+        }
+    }
+
+    public function productSubCategoryStatusApi(Request $request)
+    {
+        try {
+            if (Auth::guard('web')->check()) {
+                $subCategory = \App\Models\UserModel\ProductSubCategory::find($request->status_id);
+                if ($subCategory) {
+                    $subCategory->isActive = !$subCategory->isActive;
+                    $subCategory->update();
+                }
+                return redirect()->back();
+            } else {
+                return redirect(LOGINPATH);
+            }
+        } catch (\Exception $e) {
+            return dd($e->getMessage());
+        }
+    }
+
     public function getCategoryById(Request $req)
     {
         try {
             if (Auth::guard('web')->check()) {
                 $productDetail = DB::table('astromall_products')
                     ->join('product_categories', 'product_categories.id', '=', 'astromall_products.productCategoryId')
+                    ->leftJoin('product_sub_categories', 'product_sub_categories.id', '=', 'astromall_products.productSubCategoryId')
                     ->where('astromall_products.id', '=', $req->id)
-                    ->select('astromall_products.*', 'product_categories.name as productCategory')
+                    ->select('astromall_products.*', 'product_categories.name as productCategory', 'product_sub_categories.name as productSubCategory')
                     ->get();
                 $questionAnswer = DB::Table('product_details')
                     ->where('astromallProductId', '=', $req->id)
@@ -264,6 +394,14 @@ class AstroMallController extends Controller
         }
     }
 
+    public function getSubCategories(Request $request)
+    {
+        $subCategories = \App\Models\UserModel\ProductSubCategory::where('product_category_id', $request->category_id)
+            ->where('isActive', 1)
+            ->get();
+        return response()->json($subCategories);
+    }
+
     //Add Product
 
     public function addProduct()
@@ -321,6 +459,7 @@ class AstroMallController extends Controller
                     'productImage2' => $path2,
                     'productImage3' => $path3,
                     'productCategoryId' => $req->productCategoryId,
+                    'productSubCategoryId' => $req->productSubCategoryId,
                     'amount' => $req->amount,
                     'usd_amount' => $req->usd_amount,
                     'description' => $req->description ?? $req->features,
@@ -483,6 +622,7 @@ class AstroMallController extends Controller
                     $product->productImage2 = $path2;
                     $product->productImage3 = $path3;
                     $product->productCategoryId = $request->productCategoryId;
+                    $product->productSubCategoryId = $request->productSubCategoryId;
                     $product->amount = $request->amount;
                     $product->usd_amount = $request->usd_amount;
                     $product->description = $request->description ?? $request->features;

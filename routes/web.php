@@ -364,6 +364,12 @@ Route::group(['middleware' => ['web']], function () use($professionTitle) {
         Route::get('horoscopeSigns', [HororScopeSignController::class, 'getHororScopeSign'])->name('horoscopeSigns');
         Route::get('productCategories', [AstroMallController::class, 'getastroMall'])->name('productCategories');
         Route::post('productCategories', [AstroMallController::class, 'getastroMall'])->name('productCategories');
+        Route::get('productSubCategories', [AstroMallController::class, 'getProductSubCategories'])->name('productSubCategories');
+        Route::post('productSubCategories', [AstroMallController::class, 'getProductSubCategories'])->name('productSubCategories');
+        Route::post('addProductSubCategoryApi', [AstroMallController::class, 'addProductSubCategoryApi'])->name('addProductSubCategoryApi');
+        Route::post('editProductSubCategoryApi', [AstroMallController::class, 'editProductSubCategoryApi'])->name('editProductSubCategoryApi');
+        Route::post('productSubCategoryStatusApi', [AstroMallController::class, 'productSubCategoryStatusApi'])->name('productSubCategoryStatusApi');
+        Route::get('getSubCategories', [AstroMallController::class, 'getSubCategories'])->name('getSubCategories');
         Route::get('coupon-list', [CouponController::class, 'getCoupon'])->name('coupon-list');
         Route::get('products', [AstroMallController::class, 'getProduct'])->name('products');
         Route::post('products', [AstroMallController::class, 'getProduct'])->name('products');
