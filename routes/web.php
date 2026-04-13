@@ -64,6 +64,7 @@ use App\Http\Controllers\Admin\WithdrawlController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\StoryController;
 use App\Http\Controllers\Admin\DonationController as AdminDonationController;
+use App\Http\Controllers\Admin\DonationOptionController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\ProfileBoostController;
 use App\Http\Controllers\Admin\ReferralController;
@@ -235,6 +236,13 @@ Route::group(['middleware' => ['web']], function () use($professionTitle) {
     Route::get('donation-transactions', [AdminDonationController::class, 'index'])->name('donation.transactions');
     Route::get('announcement-bar', [AdminDonationController::class, 'announcementBar'])->name('announcement.bar');
     Route::post('update-donation-settings', [AdminDonationController::class, 'updateSettings'])->name('update.donation.settings');
+
+    // Donation Options Routes
+    Route::get('donation-options', [DonationOptionController::class, 'index'])->name('donation-options.index');
+    Route::post('donation-options', [DonationOptionController::class, 'store'])->name('donation-options.store');
+    Route::put('donation-options', [DonationOptionController::class, 'update'])->name('donation-options.update');
+    Route::delete('donation-options/{id}', [DonationOptionController::class, 'destroy'])->name('donation-options.destroy');
+    Route::post('donation-options-status', [DonationOptionController::class, 'statusApi'])->name('donation-options.status');
 
     Route::controller(PageController::class)->group(function () use($professionTitle) {
 

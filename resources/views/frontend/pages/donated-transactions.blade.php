@@ -28,9 +28,9 @@
                             <h1 class="h2 font-weight-bold colorblack" >Donated Transactions</h1>
                             <p>History of all your generous contributions.</p>
                         </div>
-                        <button class="btn btn-chat px-4" style="background:var(--theme-purple-dark); color:white !important" data-toggle="modal" data-target="#donationModal">
+                        <a href="{{ route('front.donations') }}" class="btn btn-chat px-4" style="background:var(--theme-purple-dark); color:white !important">
                             Donate Again
-                        </button>
+                        </a>
                     </div>
 
                     <div class="table-responsive mt-3">
@@ -65,7 +65,7 @@
                                             <div class="flex flex-col items-center">
                                                 <i class="fas fa-hand-holding-heart text-5xl text-gray-200 mb-3"></i>
                                                 <p class="text-gray-500">No donation transactions found.</p>
-                                                <button class="btn btn-outline-primary btn-sm mt-2" data-toggle="modal" data-target="#donationModal">Donate Now</button>
+                                                <a href="{{ route('front.donations') }}" class="btn btn-outline-primary btn-sm mt-2">Donate Now</a>
                                             </div>
                                         </td>
                                     </tr>

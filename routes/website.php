@@ -169,12 +169,13 @@ Route::get('about-us', [FrontendPageManagementController::class, 'aboutus'])->na
 Route::get('contact', [FrontendPageManagementController::class, 'contactUS'])->name('front.contact');
 Route::post('savecontactUS', [FrontendPageManagementController::class, 'SavecontactUS'])->name('front.store.contact');
 Route::get('kundaliReport', [KundaliController::class, 'kundaliReport'])->name('front.kundaliReport');
-Route::get('/{slug}', [FrontendPageManagementController::class, 'show'])->name('pages.show');
-
 // Donation Routes
+Route::get('donations', [FrontendDonationController::class, 'donationList'])->name('front.donations');
 Route::post('donate-now', [FrontendDonationController::class, 'donateNow'])->name('front.donateNow');
 Route::get('my-donations', [FrontendDonationController::class, 'myDonations'])->name('front.myDonations');
 Route::post('donation-payment-success', [FrontendDonationController::class, 'donationSuccess'])->name('front.donation.success');
+
+Route::get('/{slug}', [FrontendPageManagementController::class, 'show'])->name('pages.show');
 
 Route::get('/' . $professionTitle . '-privacy-policy', [FrontendPageManagementController::class, 'astrologerPrivacyPolicy'])->name('front.astrologerPrivacyPolicy');
 Route::get('/' . $professionTitle . '-terms-condition', [FrontendPageManagementController::class, 'astrologerTermsCondition'])->name('front.astrologerTermsCondition');

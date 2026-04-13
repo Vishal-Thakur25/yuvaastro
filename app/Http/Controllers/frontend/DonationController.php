@@ -10,6 +10,12 @@ use Razorpay\Api\Api;
 
 class DonationController extends Controller
 {
+    public function donationList()
+    {
+        $donationOptions = \App\Models\DonationOption::where('status', 1)->orderBy('display_order', 'asc')->get();
+        return view('frontend.pages.donations', compact('donationOptions'));
+    }
+
     public function donateNow(Request $request)
     {
         $amount = $request->amount;
@@ -97,6 +103,14 @@ class DonationController extends Controller
                 'payment_method' => 'Razorpay',
                 'transaction_id' => $request->razorpay_payment_id
             ]);
+
+            // Update Announcement Bar flags
+            $user = \App\Models\UserModel\User::find($donation->user_id);
+            if ($user) {
+                DB::table('systemflag')->where('name', 'donation_customer_name')->update(['value' => $user->name]);
+                DB::table('systemflag')->where('name', 'donation_display_amount')->update(['value' => $donation->amount]);
+            }
+
             return response()->json(['success' => true, 'amount' => $donation->total_amount]);
         }
         return response()->json(['success' => false]);

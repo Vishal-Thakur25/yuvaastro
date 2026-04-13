@@ -20,9 +20,9 @@
         
         <!-- Right Side (Button) -->
         <div class="announcement-action d-flex justify-content-end align-items-center" style="flex: 1;">
-            <button class="btn btn-sm btn-light font-bold rounded-pill px-3 shadow-sm hover-scale" data-toggle="modal" data-target="#donationModal" style="white-space: nowrap; font-size: 12px; font-weight: 700; height: 32px; display: flex; align-items: center; justify-content: center;">
+            <a href="{{ route('front.donations') }}" class="btn btn-sm btn-light font-bold rounded-pill px-3 shadow-sm hover-scale" style="white-space: nowrap; font-size: 12px; font-weight: 700; height: 32px; display: flex; align-items: center; justify-content: center; text-decoration: none;">
                 Donate Now
-            </button>
+            </a>
         </div>
     </div>
 </div>

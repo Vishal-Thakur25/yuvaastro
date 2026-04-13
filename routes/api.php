@@ -66,6 +66,7 @@ use App\Http\Controllers\API\User\DefaulterMessageController;
 use App\Http\Controllers\API\User\PujaRecommendController;
 use App\Http\Controllers\API\User\TrainingVideoController;
 use App\Http\Controllers\Admin\SendScheduledNotificationsController;
+use App\Http\Controllers\API\User\DonationController as UserDonationController;
 
 
 if (!app()->runningInConsole()) {
@@ -557,3 +558,6 @@ Route::post('getTrainingVideo', [TrainingVideoController::class, 'getTrainingVid
 
 
 Route::post('faq-list',[DashboardController::class, 'faqList'])->name('api.user.faqList');
+
+// Donation API
+Route::post('getDonationOptions', [UserDonationController::class, 'getDonationOptions']);

@@ -109,9 +109,9 @@
                                     <i data-lucide="link" class="w-4 h-4 mr-2"></i> Product Category:
                                     {{ $product['productCategory'] }}
                                 </div>
-                                <div class="flex items-center mt-2">
+                                <div class="items-center mt-2">
                                     <i data-lucide="layers" class="w-4 h-4 mr-2"></i> Features:
-                                    {!! $product['features'] !!}
+                                    {{ \Illuminate\Support\Str::limit(strip_tags($product['features']), 100,'...') }}
                                 </div>
 
                             </div>
