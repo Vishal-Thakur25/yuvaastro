@@ -62,7 +62,7 @@
 
                         </div>
                         <div class="col-12">
-                            <form class="font-14" method="post" id="orderForm" autocomplete="off">
+                             <form class="font-14" method="POST" id="orderForm" action="javascript:void(0);" onsubmit="return false;" autocomplete="off">
                                 <input type="hidden" name="astrologer_id" value="{{ $astrologer->id ?? '' }}">
                                 <input type="hidden" name="orderAddressId" value="0">
                                 <input type="hidden" name="pujaId" value="{{ $PujaDetails->id }}">
@@ -128,7 +128,35 @@
                                                     </div>
                                                 </div>
                                             </div>
+                                            <!-- Puja Chadhava Section -->
+                                        @if(isset($PujaDetails->chadhavas) && count($PujaDetails->chadhavas) > 0)
+                                        <div class="card shadow-lg border-0 mb-4 rounded-lg">
+                                            <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
+                                                <h6 class="font-weight-bold mb-2" style="color: var(--theme-purple-dark)">3. Puja Chadhava (Optional Offerings)</h6>
+                                            </div>
+                                            <div class="card-body p-4">
+                                                @foreach($PujaDetails->chadhavas as $index => $chadhava)
+                                                <div class="d-flex align-items-center mb-3 p-2 border rounded chadhava-row" style="cursor: pointer;">
+                                                    <div class="custom-control custom-checkbox mr-3">
+                                                        <input type="checkbox" class="custom-control-input chadhava-checkbox" 
+                                                            id="chadhava_{{ $chadhava->id }}" 
+                                                            name="chadhava_ids[]" 
+                                                            value="{{ $chadhava->id }}"
+                                                            data-price="{{ $chadhava->chadhava_price }}"
+                                                            data-name="{{ $chadhava->chadhava_name }}">
+                                                        <label class="custom-control-label" for="chadhava_{{ $chadhava->id }}"></label>
+                                                    </div>
+                                                    <img src="{{ $chadhava->chadhava_image ? asset($chadhava->chadhava_image) : asset('frontend/homeimage/360.png') }}" class="rounded mr-3" style="width: 60px; height: 60px; object-fit: cover;">
+                                                    <div class="flex-grow-1">
+                                                        <h6 class="font-weight-bold mb-0">{{ $chadhava->chadhava_name }}</h6>
+                                                        <p class="text-muted small mb-0">+{{ $currency->value }}{{ number_format($chadhava->chadhava_price, 2) }}</p>
+                                                    </div>
+                                                </div>
+                                                @endforeach
+                                            </div>
                                         </div>
+                                        @endif
+                                    </div>
                                     </div>
 
                                     <!-- Right Column: Summary & Coupon -->
@@ -311,8 +339,13 @@ $(document).ready(function () {
             currentQty = Math.max(1, currentQty + delta);
             $('#pujaQty').val(currentQty);
             
-            const subtotal = unitPrice * currentQty;
-            const discountAmount = (subtotal * appliedDiscountPercent) / 100;
+            let chadhavaTotal = 0;
+            $('.chadhava-checkbox:checked').each(function() {
+                chadhavaTotal += parseFloat($(this).data('price'));
+            });
+
+            const subtotal = (unitPrice * currentQty) + chadhavaTotal;
+            const discountAmount = ((unitPrice * currentQty) * appliedDiscountPercent) / 100;
             const discountedSubtotal = subtotal - discountAmount;
             const tax = (discountedSubtotal * gstPercent) / 100;
             const total = discountedSubtotal + tax;
@@ -333,6 +366,19 @@ $(document).ready(function () {
             $('#totalPayable').val(total.toFixed(2));
             $('input[name="payableAmount"]').val(subtotal.toFixed(2));
         }
+
+        $('.chadhava-checkbox').on('change', function() {
+            updateQty(0);
+        });
+
+        $(document).on('click', '.chadhava-row', function(e) {
+            if ($(e.target).hasClass('chadhava-checkbox') || $(e.target).hasClass('custom-control-label')) {
+                return;
+            }
+            const cb = $(this).find('.chadhava-checkbox');
+            cb.prop('checked', !cb.prop('checked'));
+            updateQty(0);
+        });
 
         $('#applyCouponBtn').click(function() {
             const code = $('#couponInput').val();

@@ -37,4 +37,9 @@ class GroupPuja extends Model
     {
         return $this->belongsTo(PujaCategory::class, 'category_id');
     }
+
+    public function chadhavas()
+    {
+        return $this->hasMany(PujaChadhava::class, 'group_puja_id')->where('isActive', 1);
+    }
 }

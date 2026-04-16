@@ -161,17 +161,17 @@ class AuthController extends Controller
                 'email' => 'required|unique:users,email',
                 'gender' => 'required',
                 'birthDate' => 'required',
-                'dailyContribution' => 'required',
+                'dailyContribution' => 'nullable',
                 'languageKnown' => 'required',
                 'primarySkill' => 'required',
                 'allSkill' => 'required',
-                'interviewSuitableTime' => 'required',
+                'interviewSuitableTime' => 'nullable',
                 'mainSourceOfBusiness' => 'required',
-                'minimumEarning' => 'required',
-                'maximumEarning' => 'required',
-                'charge' => 'required',
+                'minimumEarning' => 'nullable',
+                'maximumEarning' => 'nullable',
+                'charge' => 'nullable',
                 'whyOnBoard' => 'required',
-                'highestQualification' => 'required',
+                'highestQualification' => 'nullable',
                 'country' => 'required',
                 'countryCode' => 'required',
                 'whatsappNo' => 'required',
@@ -181,8 +181,8 @@ class AuthController extends Controller
                 'bankBranch' => 'required',
                 'bankName' => 'required',
                 'accountNumber' => 'required',
-                'videoCallRate' => 'required',
-                'reportRate' => 'required'
+                'videoCallRate' => 'nullable',
+                'reportRate' => 'nullable'
 
             ]);
             if ($validator->fails()) {
@@ -253,16 +253,16 @@ class AuthController extends Controller
             $astrologer->allSkill = implode(',', $request->allSkill);
             $astrologer->languageKnown = implode(',', $request->languageKnown);
             $astrologer->profileImage = $path;
-            $astrologer->charge = $request->charge;
+            $astrologer->charge = $request->charge ?? 0;
             $astrologer->experienceInYears = $request->experienceInYears;
-            $astrologer->dailyContribution = $request->dailyContribution;
+            $astrologer->dailyContribution = $request->dailyContribution ?? 0;
             $astrologer->hearAboutAstroguru = $request->hearAboutAstroguru;
             $astrologer->isWorkingOnAnotherPlatform = $request->isWorkingOnAnotherPlatform;
             $astrologer->whyOnBoard = $request->whyOnBoard;
-            $astrologer->interviewSuitableTime = $request->interviewSuitableTime;
+            $astrologer->interviewSuitableTime = $request->interviewSuitableTime ?? '';
             $astrologer->currentCity = $request->currentCity;
             $astrologer->mainSourceOfBusiness = $request->mainSourceOfBusiness;
-            $astrologer->highestQualification = $request->highestQualification;
+            $astrologer->highestQualification = $request->highestQualification ?? '';
             $astrologer->degree = $request->degree;
             $astrologer->college = $request->college;
             $astrologer->learnAstrology = $request->learnAstrology;
@@ -273,16 +273,16 @@ class AuthController extends Controller
             $astrologer->websiteProfileLink = $request->websiteProfileLink;
             $astrologer->youtubeChannelLink = $request->youtubeChannelLink;
             $astrologer->isAnyBodyRefer = $request->isAnyBodyRefer;
-            $astrologer->minimumEarning = $request->minimumEarning;
-            $astrologer->maximumEarning = $request->maximumEarning;
+            $astrologer->minimumEarning = $request->minimumEarning ?? 0;
+            $astrologer->maximumEarning = $request->maximumEarning ?? 0;
             $astrologer->loginBio = $request->loginBio;
             $astrologer->NoofforeignCountriesTravel = $request->NoofforeignCountriesTravel;
             $astrologer->currentlyworkingfulltimejob = $request->currentlyworkingfulltimejob;
             $astrologer->goodQuality = $request->goodQuality;
             $astrologer->biggestChallenge = $request->biggestChallenge;
             $astrologer->whatwillDo = $request->whatwillDo;
-            $astrologer->videoCallRate = $request->videoCallRate;
-            $astrologer->reportRate = $request->reportRate;
+            $astrologer->videoCallRate = $request->videoCallRate ?? 0;
+            $astrologer->reportRate = $request->reportRate ?? 0;
             $astrologer->nameofplateform = $request->nameofplateform;
             $astrologer->monthlyEarning = $request->monthlyEarning;
             $astrologer->referedPerson = $request->referedPerson;

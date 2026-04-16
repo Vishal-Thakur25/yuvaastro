@@ -100,8 +100,14 @@ class AstrologerCallController extends Controller
         } elseif ($sortBy === 'priceLowToHigh') {
             $astrologerQuery->orderBy('astrologers.charge', 'ASC');
         } else {
-            // Default random + boosted + online + rating order
+            // Default pinned + boosted + online + rating order
             $astrologerQuery->orderByRaw('
+                CASE
+                    WHEN astrologers.is_pinned = 1 THEN 1
+                    ELSE 2
+                END
+            ')
+            ->orderByRaw('
                 CASE
                     WHEN abp.astrologer_id IS NOT NULL THEN 1
                     ELSE 2
@@ -225,6 +231,11 @@ class AstrologerCallController extends Controller
         if (!$callrequest) {
             \Log::error("CallPage Redirect: callrequest NOT FOUND for ID $callId");
             return redirect()->route('front.talkList')->with('error', 'Call request not found.');
+        }
+
+        // Add fallback for channelName if missing
+        if (empty($callrequest->channelName)) {
+            $callrequest->channelName = 'AstroWayGuru' . $callrequest->id;
         }
 
         // Security check: Only allow the correct user or admin

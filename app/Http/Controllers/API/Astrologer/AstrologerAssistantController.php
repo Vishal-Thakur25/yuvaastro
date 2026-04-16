@@ -79,7 +79,7 @@ class AstrologerAssistantController extends Controller
                 } else {
                     $destinationpath = 'public/storage/images/';
                     $imageName = 'astrologerAssistant_' . $astrologerAssistant->id . $time;
-                    $path = $destinationpath . $imageName . '.png';
+                    $path = $destinationpath . $imageName;
                     File::delete($path);
                     file_put_contents($path, base64_decode($req->profile));
                 }

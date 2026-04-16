@@ -268,14 +268,84 @@
     transition: transform 0.3s ease;
 }
 
-.message-user-left-img img:hover, .message-user-right-img img:hover {
-    transform: scale(1.1);
+#intake .modal-content {
+    border-radius: 20px;
+    border: none;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
 }
-
+#intake .modal-header {
+    border-bottom: 1px solid #f0f0f0;
+    padding: 20px 25px;
+}
+#intake .modal-title {
+    font-size: 20px;
+    color: #333;
+}
+#intake .modal-body {
+    padding: 25px;
+}
+.duration-selection-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+}
+.duration-item {
+    flex: 0 0 calc(33.33% - 10px);
+    margin-bottom: 5px;
+}
+.duration-item label {
+    display: block;
+    width: 100%;
+    padding: 10px 5px;
+    border-radius: 12px;
+    border: 1px solid #e0e0e0;
+    background: #fff;
+    color: #666;
+    font-size: 13px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin: 0;
+}
+.duration-item input[type="radio"] {
+    display: none;
+}
+.duration-item input[type="radio"]:checked + label {
+    background: var(--theme-purple);
+    color: #fff;
+    border-color: var(--theme-purple);
+    box-shadow: 0 4px 12px rgba(106, 52, 194, 0.2);
+}
+.duration-item label:hover {
+    border-color: var(--theme-purple);
+    color: var(--theme-purple);
+}
+.btn-chat-primary {
+    background: var(--theme-purple);
+    color: #fff;
+    border-radius: 12px;
+    padding: 12px 20px;
+    font-weight: 600;
+    width: 100%;
+    border: none;
+    transition: all 0.3s ease;
+}
+.btn-chat-primary:hover {
+    background: var(--theme-purple-dark);
+    color: #fff;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+}
+@media (max-width: 576px) {
+    .duration-item {
+        flex: 0 0 calc(50% - 10px);
+    }
+}
 .chat-messages {
     margin-top:5rem;
-       height: 74vh !important;
-    max-height: 74vh !important;
+       height: 68vh !important;
+    max-height: 68vh !important;
      background-color: #f8f2ea !important;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='%23e7dccd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' opacity='0.7'%3E%3Ccircle cx='32' cy='30' r='12'/%3E%3Cpath d='M70 28c10-10 28-10 38 0s10 28 0 38-28 10-38 0-10-28 0-38Z'/%3E%3Cpath d='M132 34h34m-17-17v34'/%3E%3Cpath d='M177 28c10 0 18 8 18 18s-8 18-18 18-18-8-18-18 8-18 18-18Z'/%3E%3Cpath d='M34 88h30l-8 14 8 14H34l8-14Z'/%3E%3Cpath d='M90 92c12 0 22 10 22 22s-10 22-22 22-22-10-22-22 10-22 22-22Z'/%3E%3Cpath d='M150 90c16 0 29 13 29 29s-13 29-29 29-29-13-29-29 13-29 29-29Z'/%3E%3Cpath d='M140 118h20M150 108v20'/%3E%3Cpath d='M34 166c18-18 48-18 66 0'/%3E%3Cpath d='M30 194h42'/%3E%3Cpath d='M124 172c0-12 10-22 22-22s22 10 22 22'/%3E%3Cpath d='M120 196h50'/%3E%3Cpath d='M186 166l10 10-10 10-10-10Z'/%3E%3C/g%3E%3C/svg%3E");
 }
@@ -319,7 +389,7 @@ main.content.chat-page-shell {
 .chat-page-header {
     display: block !important;
     position: fixed;
-    top: 96px;
+    top: 140px;
     left: 0;
     right: 0;
     width: 100%;
@@ -357,16 +427,16 @@ main.content.chat-page-shell {
 .chat-page-end-btn {
     border: 0;
     border-radius: 999px;
-    background: #e45e5e;
-    color: #fff;
+    background: #fff !important;
+    color: #000 !important;
     padding: 6px 14px;
     font-size: 12px;
     line-height: 1;
 }
 
 .chat-page-end-btn:hover {
-    color: #fff;
-    background: #d24e4e;
+    color: #000 !important;
+    background: #fff !important;
 }
 
 .chat-message-center .rounded-pill {
@@ -523,7 +593,7 @@ main.content.chat-page-shell {
 
     .chat-page-header {
         padding: 14px 16px !important;
-        top:75px;
+        top:115px;
     }
 
     .chat-page-header .d-flex {
@@ -708,106 +778,60 @@ main.content.chat-page-shell {
 
 
             {{-- Intake Form  chat --}}
-            <div class="modal fade  mt-2 mt-md-5 " id="intake" tabindex="-1" role="dialog"
+            <div class="modal fade" id="intake" tabindex="-1" role="dialog"
             aria-labelledby="myLargeModalLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
             <div class="modal-dialog modal-md modal-dialog-centered">
                 <div class="modal-content">
                     <div class="modal-header">
-    
                         <h4 class="modal-title font-weight-bold">
                             Intake Form
                         </h4>
                         <button type="button" class="close" data-dismiss="modal">&times;</button>
                     </div>
-                    <div class="modal-body pt-0 pb-0">
-                        <div class="bg-white body">
-                            <div class="row ">
-    
-                                <div class="col-lg-12 col-12 ">
-                                    <div class="mb-3 ">
-    
-                                        <form class="px-3 font-14" method="post" id="intakeForm">
-    
-    
-                                                  <input type="hidden" name="astrologerId" value="{{ $astrologerId }}">
-                                                   @if (authcheck())
-                                                  <input type="hidden" name="userId" value="{{ authcheck()['id'] }}">
-                                                  @endif
-                                                        <div class="col-12 py-3">
-                                                            <div class="form-group mb-0">
-                                                                <label>Select Time You want to chat<span
-                                                                        class="color-red">*</span></label><br>
-                                                                <div class="btn-group-toggle" data-toggle="buttons">
-                                                                     <label class="btn btn-info btn-sm">
-                                                                        <input type="radio" name="chat_duration"
-                                                                            id="chat_duration300" value="180"> 3 mins
-                                                                    </label>
-                                                                    <label class="btn btn-info btn-sm">
-                                                                        <input type="radio" name="chat_duration"
-                                                                            id="chat_duration300" value="300"> 5 mins
-                                                                    </label>
-                                                                    <label class="btn btn-info btn-sm">
-                                                                        <input type="radio" name="chat_duration"
-                                                                            id="chat_duration600" value="600"> 10 mins
-                                                                    </label>
-                                                                    <label class="btn btn-info btn-sm">
-                                                                        <input type="radio" name="chat_duration"
-                                                                            id="chat_duration900" value="900"> 15 mins
-                                                                    </label>
-                                                                    <label class="btn btn-info btn-sm">
-                                                                        <input type="radio" name="chat_duration"
-                                                                            id="chat_duration1200" value="1200"> 20 mins
-                                                                    </label>
-                                                                    <label class="btn btn-info btn-sm">
-                                                                        <input type="radio" name="chat_duration"
-                                                                            id="chat_duration1500" value="1500"> 25 mins
-                                                                    </label>
-                                                                    <label class="btn btn-info btn-sm mt-2">
-                                                                        <input type="radio" name="chat_duration"
-                                                                            id="chat_duration1800" value="1800"> 30 mins
-                                                                    </label>
-                                                                     <label class="btn btn-info btn-sm mt-2">
-                                                                        <input type="radio" name="chat_duration"
-                                                                            id="chat_duration3600" value="3600"> 1 hour
-                                                                    </label>
-                                                                       <label class="btn btn-info btn-sm mt-2" >
-                                                                        <input type="radio" name="chat_duration"
-                                                                            id="chat_duration7200" value="7200"> 2 hour
-                                                                    </label>
-                                                                 
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    
+                    <div class="modal-body">
+                        <form method="post" id="intakeForm">
+                            <input type="hidden" name="astrologerId" value="{{ $astrologerId }}">
+                            @if (authcheck())
+                                <input type="hidden" name="userId" value="{{ authcheck()['id'] }}">
+                            @endif
+                            <div class="row">
+                                <div class="col-12 mb-4 text-center">
+                                    <h6 class="text-muted font-14 mb-3">Select Consultation Duration</h6>
+                                    <div class="duration-selection-grid">
+                                        @php
+                                            $durations = [
+                                                ['val' => '180', 'label' => '3 mins'],
+                                                ['val' => '300', 'label' => '5 mins'],
+                                                ['val' => '600', 'label' => '10 mins'],
+                                                ['val' => '900', 'label' => '15 mins'],
+                                                ['val' => '1200', 'label' => '20 mins'],
+                                                ['val' => '1500', 'label' => '25 mins'],
+                                                ['val' => '1800', 'label' => '30 mins'],
+                                                ['val' => '3600', 'label' => '1 hour'],
+                                                ['val' => '7200', 'label' => '2 hour'],
+                                            ];
+                                        @endphp
+                                        @foreach($durations as $duration)
+                                            <div class="duration-item">
+                                                <input type="radio" name="chat_duration" id="dur_{{ $duration['val'] }}" value="{{ $duration['val'] }}" {{ $duration['val'] == '300' ? 'checked' : '' }}>
+                                                <label for="dur_{{ $duration['val'] }}">{{ $duration['label'] }}</label>
                                             </div>
-    
-                                            <div class="col-12 col-md-12 py-3">
-                                                <div class="row">
-    
-                                                    <div class="col-12 pt-md-3 text-center mt-2">
-                                                        <button class="font-weight-bold ml-0 w-100 btn btn-chat"
-                                                            id="loaderintakeBtn" type="button" style="display:none;"
-                                                            disabled>
-                                                            <span class="spinner-border spinner-border-sm" role="status"
-                                                                aria-hidden="true"></span> Loading...
-                                                        </button>
-                                                        <button type="submit"
-                                                            class="btn btn-block btn-chat px-4 px-md-5 mb-2"
-                                                            id="intakeBtn" style="transition: background-color 0.3s;" onmouseover="this.style.backgroundColor='#ffd700e0';"onmouseout="this.style.backgroundColor='';" >Continue Chat</button>
-                                                    </div>
-                                                </div>
-                                            </div>
-    
-                                        </form>
+                                        @endforeach
                                     </div>
                                 </div>
+                                <div class="col-12">
+                                    <button class="btn-chat-primary" id="loaderintakeBtn" type="button" style="display:none;" disabled>
+                                        <span class="spinner-border spinner-border-sm mr-2" role="status" aria-hidden="true"></span> Processing...
+                                    </button>
+                                    <button type="submit" class="btn-chat-primary" id="intakeBtn">Continue Chat</button>
+                                </div>
                             </div>
-                        </div>
+                        </form>
                     </div>
                 </div>
-    
             </div>
         </div>
+    
 
     <div class="pt-1 pb-1 bg-red d-none d-md-block astroway-breadcrumb">
         <div class="container">
@@ -986,11 +1010,16 @@ main.content.chat-page-shell {
         const firebaseChatThreadId = '{{ $firebaseChatId }}';
         const automatedIntakePayload = @json($automatedIntakePayload);
 
-        document.getElementById('fileInput').addEventListener('change', function() {
-            const fileInput = this;
-            const fileName = fileInput.files[0] ? fileInput.files[0].name : 'No file chosen';
-            document.getElementById('fileDisplay').value = fileName;
-        });
+        const fileInput = document.getElementById('fileInput');
+        if (fileInput) {
+            fileInput.addEventListener('change', function() {
+                const fileName = this.files[0] ? this.files[0].name : 'No file chosen';
+                const fileDisplay = document.getElementById('fileDisplay');
+                if (fileDisplay) {
+                    fileDisplay.value = fileName;
+                }
+            });
+        }
 
         var userId = "{{ $userId }}";
         var astrologerId = "{{ $astrologerId }}";

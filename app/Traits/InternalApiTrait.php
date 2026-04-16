@@ -853,6 +853,9 @@ trait InternalApiTrait
     {
         try {
             $api_key = DB::table('systemflag')->where('name', 'vedicAstroAPI')->first();
+            if (!$api_key) {
+                return ['message' => 'API Key not found', 'status' => 500];
+            }
             $maleRcd = \App\Models\UserModel\Kundali::find($male_kundli_id);
             $femaleRcd = \App\Models\UserModel\Kundali::find($female_kundli_id);
 
@@ -940,6 +943,9 @@ trait InternalApiTrait
             $userId = $params['userId'] ?? null;
 
             $api_key = DB::table('systemflag')->where('name', 'vedicAstroAPI')->first();
+            if (!$api_key) {
+                return ['message' => 'API Key not found', 'status' => 500];
+            }
             $maleRcd = \App\Models\UserModel\Kundali::find($kundali_id);
 
             if ($userId) {
@@ -955,6 +961,18 @@ trait InternalApiTrait
                         'birthPlace' => $intakeForm->birthPlace,
                         'timezone' => $intakeForm->timezone,
                     ];
+                }
+
+                // Fallback 2: If still no record or incomplete record, try user's saved Kundalis
+                if (!$maleRcd) {
+                    $savedKundali = \App\Models\UserModel\Kundali::where('createdBy', $userId)
+                        ->whereNotNull('latitude')
+                        ->whereNotNull('longitude')
+                        ->latest()
+                        ->first();
+                    if ($savedKundali) {
+                        $maleRcd = $savedKundali;
+                    }
                 }
             }
 
@@ -1810,8 +1828,8 @@ trait InternalApiTrait
         $billing = $this->getInternalCallBillingSnapshot($callData);
         $perMinuteRate = $billing['chargeAmount'];
         $deduction = (!$callData->isFreeSession || $callData->is_emergency) ? ($minutesToBill * $perMinuteRate) : 0;
-        $adminCommission = $billing['adminCommissionPerMinute'] * $minutesToBill;
-        $astrologerCommission = $billing['astrologerCommissionPerMinute'] * $minutesToBill;
+        $astrologerCommission = $billing['astrologerCommissionPerMinute'] * max(0, $minutesToBill - 1);
+        $adminCommission = $deduction - $astrologerCommission;
 
         try {
             DB::transaction(function () use (

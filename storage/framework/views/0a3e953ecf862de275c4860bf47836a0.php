@@ -193,8 +193,13 @@ $getsystemflag = collect($systemFlags);
             position: unset !important;
         }
 
-        nav.navbar.navbar-expand-lg.navbar-light.top-navbar {
+        .header {
             background: var(--theme-purple-dark) !important;
+        }
+
+        nav.navbar.top-navbar {
+            background: var(--theme-purple-dark) !important;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
         }
 
         .navbar-expand-lg .navbar-nav .nav-link {
@@ -232,6 +237,85 @@ $getsystemflag = collect($systemFlags);
             li .liveastro {
                 display: none !important;
             }
+        }
+
+        .navbar-nav .nav-link {
+            color: rgba(255,255,255,0.85) !important;
+            font-size: 15px;
+            transition: color 0.3s ease;
+        }
+
+        .navbar-nav .nav-link:hover {
+            color: #fff !important;
+        }
+
+        .navbar-nav .nav-link img {
+            margin-right: 6px;
+            filter: brightness(0) invert(1);
+        }
+
+        /* Fixed Top Bar Layout for Mobile */
+        @media (max-width: 991.98px) {
+            .navbar .container {
+                flex-wrap: wrap !important;
+                justify-content: space-between !important;
+            }
+            .navbar-collapse {
+                width: 100%;
+                order: 3;
+                background: var(--theme-purple-dark);
+                margin: 0 -15px;
+                padding: 10px 15px 20px;
+                z-index: 2000;
+                position: absolute;
+                top: 100%;
+                left: 15px;
+                right: 15px;
+                width: calc(100% - 30px);
+                border-radius: 0 0 12px 12px;
+                box-shadow: 0 15px 30px rgba(0,0,0,0.3);
+            }
+            .navbar-toggler {
+                order: 1;
+            }
+            .astroway-logo-ntext {
+                display: none !important;
+            }
+        }
+
+        .nav-item.dropdown .dropdown-toggle::after {
+            vertical-align: middle;
+        }
+
+        /* Dropdown Styling */
+        .dropdown-menu {
+            background-color: var(--theme-purple-dark) !important;
+            border: 1px solid rgba(255,255,255,0.1) !important;
+        }
+
+        .dropdown-item {
+            color: rgba(255,255,255,0.85) !important;
+            font-size: 14px;
+            padding: 10px 20px !important;
+            transition: all 0.2s ease;
+        }
+
+        .dropdown-item:hover {
+            background-color: rgba(255,255,255,0.05) !important;
+            color: #fff !important;
+        }
+
+        .dropdown-item i {
+            width: 20px;
+            text-align: center;
+        }
+
+        .dropdown-divider {
+            border-top: 1px solid rgba(255,255,255,0.1) !important;
+        }
+
+        .namedisplay h6 {
+            color: #fff !important;
         }
     </style>
 
@@ -362,368 +446,137 @@ $getsystemflag = collect($systemFlags);
 
 
     <div class="header">
-        <nav class="navbar navbar-expand-lg navbar-light top-navbar">
-            <div class="container d-flex justify-content-between align-items-center">
-                <!-- Left Side: Toggle Button + Logo + Subtext -->
-                <div class="d-flex align-items-center">
-                    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav"
+        <nav class="navbar navbar-expand-lg navbar-dark top-navbar py-2">
+            <div class="container d-flex align-items-center">
+                <!-- Left: Toggle + Logo -->
+                <div class="d-flex align-items-center flex-shrink-0 order-1">
+                    <button class="navbar-toggler mr-2 border-0 shadow-none" type="button" data-toggle="collapse" data-target="#navbarNav"
                         aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
                         <span class="navbar-toggler-icon"></span>
                     </button>
 
                     <a class="text-decoration-none" href="<?php echo e(route('front.astrologerindex')); ?>">
                         <div class="d-flex align-items-center">
-                            <img src="<?php echo e(full_asset_path($logo->value)); ?>" alt="<?php echo e($appName->value); ?>" class="img-fluid" width="80"
-                                height="80">
-                            <div class="astroway-logo-ntext ml-2">
-                                <span class="astroway-logo-text notranslate text-white"><?php echo e($appName->value); ?></span>
-                                <span class="astroway-logo-subtext notranslate text-white">Consult Online <?php echo e($professionTitle); ?>s Anytime</span>
+                            <img src="<?php echo e(full_asset_path($logo->value)); ?>" alt="<?php echo e($appName->value); ?>" class="img-fluid" width="45"
+                                height="45">
+                            <div class="astroway-logo-ntext ml-2 d-none d-sm-block">
+                                <p class="astroway-logo-text notranslate text-white m-0 font-weight-bold" style="font-size: 1.1rem; line-height: 1.1;"><?php echo e($appName->value); ?></p>
+                                <span class="astroway-logo-subtext notranslate text-white-50" style="font-size: 10px;">Expert Consultants</span>
                             </div>
                         </div>
                     </a>
                 </div>
-                <?php
-                $astrologerId = astroauthcheck()['astrologerId'];
-                $astologerliveSectionCheck = DB::table('liveastro')
-                ->where('astrologerId', $astrologerId)
-                ->first();
-                ?>
-                <div class="d-flex align-items-center">
-                    <li class="list-inline-item liveastro" style="margin-right: 25px;">
-                        <div class="dropdown liveastro">
-                            <a class="btn btn-outline-primary dropdown-toggle px-3 py-2" href="#" role="button"
-                                id="" data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="fa-solid fa-sun me-1"></i> Live Astrologer
-                            </a>
 
-                            <ul class="dropdown-menu dropdown-menu-end shadow border-0 p-2 rounded-3"
-                                aria-labelledby=""
-                                style="min-width: 220px;">
+                <!-- Right Portion: Live + Profile + Notify (Stay at Top) -->
+                <div class="d-flex align-items-center order-2 order-lg-3 flex-shrink-0 ml-auto mr-lg-0">
+                    <div class="d-flex align-items-center">
+                        <?php
+                            $astrologerId = astroauthcheck()['astrologerId'];
+                            $astologerliveSectionCheck = DB::table('liveastro')
+                                ->where('astrologerId', $astrologerId)
+                                ->first();
+                        ?>
+                        
+                        <li class="list-inline-item liveastro d-none d-md-block" style="margin-right: 15px;">
+                            <div class="dropdown liveastro">
+                                <a class="btn btn-outline-light btn-sm dropdown-toggle px-2 py-1" href="#" role="button"
+                                    id="" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="fa-solid fa-sun me-1"></i> Live
+                                </a>
 
-                                
-                                <li>
-                                    <?php if(empty($astologerliveSectionCheck) || $astologerliveSectionCheck->isActive == 0): ?>
-                                    <div class="btn-groups d-none d-lg-flex mr-md-3">
-                                        <input type="hidden" name="astrologerId" value="<?php echo e($astrologerId); ?>">
-                                        <a href="<?php echo e(route('front.talkList')); ?>" id="goLiveBtn"
-                                            class="btn btn-chat-astro goLiveBtn other-country">
-                                            <i class="fa-solid fa-circle-play"></i> Go Live
-                                        </a>
-                                    </div>
-                                    <?php endif; ?>
-                                </li>
-                                <li>
-                                    <hr class="dropdown-divider">
-                                </li>
-
-                                
-                                <li>
-                                    <form class="m-0">
-                                        <input type="hidden" name="astrologerId" value="">
-                                        <a href="javascript:void(0);" id="ScheduleLiveBtn"
-                                            class="dropdown-item d-flex align-items-center fw-semibold text-warning ScheduleLiveBtn">
+                                <ul class="dropdown-menu dropdown-menu-end shadow border-0 p-2 rounded-3"
+                                    style="min-width: 220px;">
+                                    <li>
+                                        <div class="d-grid gap-2 p-2">
+                                            <input type="hidden" name="astrologerId" value="<?php echo e($astrologerId); ?>">
+                                            <a href="<?php echo e(route('front.talkList')); ?>" id="goLiveBtn"
+                                                class="btn btn-gradient goLiveBtn w-100">
+                                                <i class="fa-solid fa-circle-play mr-2"></i> Go Live
+                                            </a>
+                                        </div>
+                                    </li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        <a href="javascript:void(0);" id="ScheduleLiveBtn" class="dropdown-item d-flex align-items-center fw-semibold text-warning ScheduleLiveBtn">
                                             <i class="fa-solid fa-video me-2"></i> &nbsp;&nbsp; Live Schedule
                                         </a>
-                                    </form>
-                                </li>
-
-
-                                <li>
-                                    <hr class="dropdown-divider">
-                                </li>
-                                
-                                <li>
-                                    <form class="m-0">
-                                        <input type="hidden" id="astrologerId" value="<?php echo e(astroauthcheck()['astrologerId']); ?>">
-                                        <a href="<?php echo e(route('astro.schedules')); ?>" id="ScheduleListBtn"
-                                            class="dropdown-item d-flex align-items-center fw-semibold text-info ScheduleListBtn">
+                                    </li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        <a href="<?php echo e(route('astro.schedules')); ?>" class="dropdown-item d-flex align-items-center fw-semibold text-info">
                                             <i class="fa-solid fa-list-ul me-2"></i> &nbsp;&nbsp; Schedule List
                                         </a>
-                                    </form>
-                                </li>
-                            </ul>
-                        </div>
-                    </li>
-
-                    <button type="button" class="btn btn-success mr-3 d-none d-lg-inline-block" data-bs-toggle="modal" data-bs-target="#profileBoostModal">
-                        Boost My Profile
-                    </button>
-
-                    <!-- Live Astrologer Dropdown -->
-
-
-                    <div id="google_translate_button" class="d-none d-md-block" style="height:38px;width:82px"></div>
-
-
-                    <?php if(astroauthcheck()): ?>
-
-                    <li class="list-inline-item">
-                        <div class="dropdown ">
-                            <a class="btn dropdown-toggle p-0" role="button" id="dropdownMenuLink"
-                                data-toggle="dropdown" aria-haspopup="true" aria-expanded="true">
-
-                                <?php if(astroauthcheck()['profile']): ?>
-                                <img src="<?php echo e(full_asset_path(astroauthcheck()['profile'])); ?>" alt="User"
-                                    class="img-fluid" style="height: 50px;width:50px;border-radius:50%">
-                                <?php else: ?>
-                                <img src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/images/user-img.png')); ?>"
-                                    alt="" class="psychic-img img-fluid rounded">
-                                <?php endif; ?>
-
-
-                            </a>
-                            <div class="dropdown-menu user-options fadeInUp5px dropdown-menu-right dropdown-menu-lg-left"
-                                aria-labelledby="dropdownMenuLink">
-                                <ul>
-                                    <li class="namedisplay d-block text-center">
-
-
-                                        <?php if($stories && count($stories) > 0): ?>
-
-                                        <div class="position-relative profilediv">
-                                            <?php if(astroauthcheck()['profile']): ?>
-                                            <img src="<?php echo e(full_asset_path(astroauthcheck()['profile'])); ?>" alt="User"
-                                                class="img-fluid astrostory rounded-circle">
-                                            <?php else: ?>
-                                            <img src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/images/user-img-new.png')); ?>"
-                                                alt="User" class="img-fluid astrostory rounded-circle">
-                                            <?php endif; ?>
-                                            <i class="fa-solid fa-circle-plus position-absolute"
-                                                style="right: -10px;" data-toggle="modal"
-                                                data-target="#storymodal"></i>
-                                        </div>
-                                        <?php else: ?>
-                                        <div class="position-relative ">
-                                            <?php if(astroauthcheck()['profile']): ?>
-                                            <img src="<?php echo e(full_asset_path(astroauthcheck()['profile'])); ?>" alt="User"
-                                                class="img-fluid rounded">
-                                            <?php else: ?>
-                                            <img src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/images/user-img-new.png')); ?>"
-                                                alt="User" class="img-fluid rounded">
-                                            <?php endif; ?>
-                                            <i class="fa-solid fa-circle-plus position-absolute"
-                                                style="right: 63px;" data-toggle="modal"
-                                                data-target="#storymodal"></i>
-                                        </div>
-                                        <?php endif; ?>
-
-
-                                        <div>
-                                            <h2 class="pt-3">
-                                                <?php echo e(astroauthcheck()['name'] ?: 'User'); ?>
-
-
-                                            </h2>
-                                            <h3></h3>
-                                        </div>
-                                    </li>
-                                    <li class="d-lg-block">
-                                        <div>
-                                            <a class="dropdown-item " href="<?php echo e(route('astro-appointment')); ?>">
-                                                <span class="mr-2 accSet accSettingWeb">
-                                                    <i class="fa-solid fa-user"></i>
-
-                                                </span>
-                                                <span>My Appointment</span>
-                                            </a>
-                                        </div>
-                                    </li>
-                                    <li class="d-lg-block">
-                                        <div>
-                                            <a class="dropdown-item " href="<?php echo e(route('front.profileupdate')); ?>">
-                                                <span class="mr-2 accSet accSettingWeb">
-                                                    <i class="fa-solid fa-user"></i>
-
-                                                </span>
-                                                <span>My Account</span>
-                                            </a>
-                                        </div>
-                                    </li>
-
-                                    <li class="d-block">
-                                        <div>
-                                            <a class="dropdown-item d-flex justify-content-between align-items-center pr-2"
-                                                href="<?php echo e(route('front.getAstrologerWallet')); ?>">
-                                                <span>
-                                                    <span class="mr-2">
-                                                        <i class="fa-solid fa-wallet"></i>
-                                                    </span>
-
-                                                    <span>My Wallet</span>
-                                                </span>
-                                                <span class="gWalletbalance color-red bg-pink"
-                                                    style="border-radius:20px; padding:2px 10px; font-size:12px;">
-                                                    <?php if($walletType == 'coin'): ?>
-                                                        <img src="<?php echo e(asset($coinIcon)); ?>" alt="Wallet Icon" width="15">
-                                                    <?php else: ?>
-                                                        <?php echo e($currency['value']); ?>
-
-                                                    <?php endif; ?>
-                                                    <?php echo e($getProfile['data']['totalWalletAmount']); ?></span>
-
-                                            </a>
-                                        </div>
-                                    </li>
-                                    <li class="d-block">
-                                        <div>
-                                            <a class="dropdown-item" href="<?php echo e(route('front.getAstrologerChat')); ?>">
-                                                <span class="mr-2">
-                                                    <i class="fa-solid fa-comment-dots"></i>
-                                                </span>
-                                                <span>My Chats</span>
-                                            </a>
-                                        </div>
-                                    </li>
-                                    <li class="d-block">
-                                        <div>
-                                            <a class="dropdown-item" href="<?php echo e(route('front.astrologers.profile-boost-history')); ?>">
-                                                <span class="mr-2">
-                                                    <i class="fa-solid fa-comment-dots"></i>
-                                                </span>
-                                                <span>Profile Boost History</span>
-                                            </a>
-                                        </div>
-                                    </li>
-
-                                    <li class="d-block">
-                                        <div>
-                                            <a class="dropdown-item" href="<?php echo e(route('front.getAstrologerCall')); ?>">
-                                                <span class="mr-2">
-                                                    <i class="fa-solid fa-phone"></i>
-                                                </span>
-                                                <span>My Calls</span>
-                                            </a>
-                                        </div>
-                                    </li>
-
-                                    <li class="d-block">
-                                        <div>
-                                            <a class="dropdown-item" href="<?php echo e(route('front.getAstrologerReport')); ?>">
-                                                <span class="mr-2">
-                                                    <i class="fa-solid fa-file"></i>
-                                                </span>
-                                                <span>My Report</span>
-                                            </a>
-                                        </div>
-                                    </li>
-                                    <li class="d-block">
-                                        <div>
-                                            <a class="dropdown-item" href="<?php echo e(route('front.followerslist')); ?>">
-                                                <span class="mr-2">
-                                                    <i class='fas fa-user-check'></i>
-                                                </span>
-                                                <span>My Followers</span>
-                                            </a>
-                                        </div>
-                                    </li>
-
-                                   <li class="d-block">
-                                        <div>
-                                            <a class="dropdown-item" href="<?php echo e(route('front.astrologers.puja-list')); ?>">
-                                                <span class="mr-2">
-                                                    <i class="fa fa-list"></i>
-                                                </span>
-                                                <span>My Puja Lists</span>
-                                            </a>
-                                        </div>
-                                    </li>
-
-                                    <li class="d-block">
-                                        <div>
-                                            <a class="dropdown-item" href="<?php echo e(route('front.pujalist')); ?>">
-                                                <span class="mr-2">
-                                                    <i class="fa fa-list"></i>
-                                                </span>
-                                                <span>Puja Order Lists</span>
-                                            </a>
-                                        </div>
-                                    </li>
-
-
-                                    <li class="d-block">
-                                        <div>
-                                            <a class="dropdown-item" id="logout" href="javascript:void(0)"
-                                                onclick="logout()">
-                                                <span class="mr-2">
-                                                    <i class="fa-solid fa-right-from-bracket"></i>
-                                                </span>
-                                                <span>Sign Out</span>
-                                            </a>
-                                        </div>
                                     </li>
                                 </ul>
                             </div>
-                        </div>
-                    </li>
+                        </li>
 
-
-                    <li class="list-inline-item ml-4">
-                        <div class="dropdown">
-                            <a class="btn p-0 astro-header-notification-btn" style="width: 30px" role="button" id="dropdownMenuLink"
-                                data-toggle="dropdown" aria-haspopup="true" aria-expanded="true">
-                                <i class="fa-solid fa-bell"></i>
-                                <span class="badge badge-danger badge-counter" id="notificationCount">0</span>
-                            </a>
-                            <div class="dropdown-menu user-options fadeInUp5px dropdown-menu-right dropdown-menu-lg-left scrollable-menu"
-                                aria-labelledby="dropdownMenuLink" id="notificationDropdown">
-                                <ul id="notificationList">
-                                    <?php $__currentLoopData = $getUserNotification['recordList']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $notification): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                                    <?php
-                                        $notificationChatStatus = data_get($notification, 'chatStatus');
-                                        $notificationCallStatus = data_get($notification, 'callStatus');
-                                        $notificationChatId = data_get($notification, 'chatId');
-                                        $notificationCallId = data_get($notification, 'callId');
-                                        $notificationAstrologerId = data_get($notification, 'astrologerId');
-                                        $notificationTitle = data_get($notification, 'title');
-                                    ?>
-                                    <li class="d-lg-block <?php if($notificationChatStatus == 'Accepted' || $notificationCallStatus == 'Accepted'): ?> bg-pink <?php endif; ?>">
-                                        <div>
-                                            <a class="dropdown-item"
-                                                <?php if($notificationChatStatus == 'Accepted'): ?> onclick="setIds('<?php echo e($notificationChatId); ?>', '<?php echo e($notificationAstrologerId); ?>')" data-toggle="modal" data-target="#chatinfomodal"
-                                                <?php elseif($notificationCallStatus == 'Accepted'): ?> onclick="setCallIds('<?php echo e($notificationCallId); ?>', '<?php echo e($notificationAstrologerId); ?>')" data-toggle="modal" data-target="#callinfomodal" <?php endif; ?>>
-                                                <span class="mr-2 accSet accSettingWeb">
-                                                    <i class="fa-solid fa-bell"></i>
-                                                </span>
-                                                <span><?php echo e($notificationTitle); ?></span>
-                                            </a>
-                                        </div>
-                                    </li>
-                                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
-                                </ul>
-                                <?php if(count($getUserNotification['recordList']) > 0): ?>
-                                <a class="dropdown-item text-center btn clear-notification"
-                                    id="clearNotifications">Clear Notifications</a>
-                                <?php else: ?>
-                                <ul id="notificationList">
-                                    <li class="d-lg-block">
-                                        <span class="dropdown-item text-center ">No Notification Yet</span>
-                                    </li>
-                                </ul>
-                                <?php endif; ?>
+                        <?php if(astroauthcheck()): ?>
+                        <li class="list-inline-item mr-2">
+                            <div class="dropdown">
+                                <a class="btn dropdown-toggle p-0" role="button" id="dropdownMenuLink"
+                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="true">
+                                    <?php if(astroauthcheck()['profile']): ?>
+                                    <img src="<?php echo e(full_asset_path(astroauthcheck()['profile'])); ?>" alt="User"
+                                        class="img-fluid" style="height: 38px;width:38px;border-radius:50%; border: 2px solid rgba(255,255,255,0.2)">
+                                    <?php else: ?>
+                                    <img src="<?php echo e(asset('frontend/astrowaycdn/dashaspeaks/web/content/images/user-img.png')); ?>"
+                                        alt="" class="psychic-img img-fluid rounded-circle" style="height: 38px;width:38px;">
+                                    <?php endif; ?>
+                                </a>
+                                <div class="dropdown-menu user-options fadeInUp5px dropdown-menu-right" aria-labelledby="dropdownMenuLink" style="z-index: 2500; min-width: 220px;">
+                                    <ul class="p-0 m-0 list-unstyled">
+                                        <li class="namedisplay d-block text-center border-bottom pb-2 mb-2" style="border-color: rgba(255,255,255,0.1) !important;">
+                                            <h6 class="m-0 font-weight-bold px-3 mt-2"><?php echo e(astroauthcheck()['name'] ?: 'User'); ?></h6>
+                                        </li>
+                                        <li><a class="dropdown-item py-2" href="<?php echo e(route('front.profileupdate')); ?>"><i class="fa-solid fa-user mr-2 text-white-50"></i> My Account</a></li>
+                                        <li><a class="dropdown-item py-2 d-flex justify-content-between align-items-center" href="<?php echo e(route('front.getAstrologerWallet')); ?>">
+                                            <span><i class="fa-solid fa-wallet mr-2 text-white-50"></i> My Wallet</span>
+                                            <span class="badge badge-pill badge-primary px-2"><?php if($walletType == 'coin'): ?><img src="<?php echo e(asset($coinIcon)); ?>" alt="" width="12"><?php else: ?><?php echo e($currency['value']); ?><?php endif; ?> <?php echo e($getProfile['data']['totalWalletAmount']); ?></span>
+                                        </a></li>
+                                        <li><a class="dropdown-item py-2" href="<?php echo e(route('front.getAstrologerChat')); ?>"><i class="fa-solid fa-comment-dots mr-2 text-white-50"></i> My Chats</a></li>
+                                        <li><a class="dropdown-item py-2" href="<?php echo e(route('front.getAstrologerCall')); ?>"><i class="fa-solid fa-phone mr-2 text-white-50"></i> My Calls</a></li>
+                                        <li><a class="dropdown-item py-2" href="<?php echo e(route('front.getAstrologerReport')); ?>"><i class="fa-solid fa-file-lines mr-2 text-white-50"></i> My Report</a></li>
+                                        <li><a class="dropdown-item py-2" href="<?php echo e(route('front.followerslist')); ?>"><i class="fa-solid fa-users mr-2 text-white-50"></i> My Followers</a></li>
+                                        <li><a class="dropdown-item py-2" href="<?php echo e(route('front.astrologers.puja-list')); ?>"><i class="fa-solid fa-om mr-2 text-white-50"></i> My Puja Lists</a></li>
+                                        <li><a class="dropdown-item py-2" href="<?php echo e(route('front.pujalist')); ?>"><i class="fa-solid fa-clipboard-list mr-2 text-white-50"></i> Puja Order Lists</a></li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item py-2 text-danger" href="javascript:void(0)" onclick="logout()"><i class="fa-solid fa-right-from-bracket mr-2"></i> Sign Out</a></li>
+                                    </ul>
+                                </div>
                             </div>
-                        </div>
-                    </li>
+                        </li>
 
-                    <?php endif; ?>
-
+                        <li class="list-inline-item mr-1">
+                            <div class="dropdown">
+                                <a class="btn p-0 astro-header-notification-btn position-relative" style="width: 32px" role="button" id="notifyLink" data-toggle="dropdown">
+                                    <i class="fa-solid fa-bell" style="font-size: 1.2rem;"></i>
+                                    <span class="badge badge-danger badge-counter position-absolute" id="notificationCount" style="top: -5px; right: -5px; font-size: 10px;">0</span>
+                                </a>
+                                <div class="dropdown-menu user-options fadeInUp5px dropdown-menu-right scrollable-menu" style="min-width: 250px; z-index: 2100;">
+                                    <ul id="notificationList" class="p-0 m-0">
+                                        <!-- Notifications loaded via JS -->
+                                    </ul>
+                                    <div class="text-center p-2 border-top">
+                                        <a href="javascript:void(0)" class="small text-muted" id="clearNotifications">Clear All</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </li>
+                        <?php endif; ?>
+                    </div>
                 </div>
-            </div>
-        </nav>
 
-
-
-        <nav class="navbar navbar-expand-lg navbar-light" style="z-index: 1">
-            <div class="container">
-                <div class="collapse navbar-collapse" id="navbarNav">
-                    <ul class="navbar-nav mx-auto">
-
+                <!-- Center/Full-width: Navigation Menu (Collapsible) -->
+                <div class="collapse navbar-collapse order-3 order-lg-2 flex-grow-1 justify-content-center" id="navbarNav">
+                    <ul class="navbar-nav align-items-center w-100 justify-content-center pt-3 pt-lg-0">
                         <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle font-weight-semi-bold nav-link-mobile" href="#"
+                            <a class="nav-link dropdown-toggle font-weight-semi-bold" href="#"
                                 id="matchingDropdown" role="button" data-toggle="dropdown" aria-haspopup="true"
                                 aria-expanded="false">
-                                <img src="<?php echo e(full_asset_path($freekundali->value)); ?>" alt="" height="20" width="20"> Kundali
+                                <img src="<?php echo e(full_asset_path($freekundali->value)); ?>" alt="" height="18" width="18"> Kundali
                             </a>
-                            <div class="dropdown-menu" aria-labelledby="matchingDropdown">
+                            <div class="dropdown-menu shadow border-0" aria-labelledby="matchingDropdown">
                                 <a class="dropdown-item" href="<?php echo e(route('front.astrologers.kundaliMatch')); ?>">Kundali
                                     Matching</a>
                                 <a class="dropdown-item" href="<?php echo e(route('front.astrologers.getkundali')); ?>">Free Janam
@@ -732,61 +585,47 @@ $getsystemflag = collect($systemFlags);
                         </li>
 
                         <li class="nav-item">
-                            <a class="nav-link font-weight-semi-bold nav-link-mobile"
-                                href="<?php echo e(route('front.astrologers.getPanchang')); ?>"><img src="<?php echo e(full_asset_path($panchang->value)); ?>" alt="" height="20" width="20"> Panchang</a>
+                            <a class="nav-link font-weight-semi-bold"
+                                href="<?php echo e(route('front.astrologers.getPanchang')); ?>"><img src="<?php echo e(full_asset_path($panchang->value)); ?>" alt="" height="18" width="18"> Panchang</a>
                         </li>
-
 
                         <li class="nav-item">
-                            <a class="nav-link font-weight-semi-bold nav-link-mobile"
-                                href="<?php echo e(route('front.astrologers.horoScope')); ?>"><img src="<?php echo e(full_asset_path($daily_horoscope->value)); ?>" alt="" height="20" width="20"> Horoscope</a>
+                            <a class="nav-link font-weight-semi-bold"
+                                href="<?php echo e(route('front.astrologers.horoScope')); ?>"><img src="<?php echo e(full_asset_path($daily_horoscope->value)); ?>" alt="" height="18" width="18"> Horoscope</a>
                         </li>
-
 
                         <li class="nav-item">
-                            <a class="nav-link font-weight-semi-bold nav-link-mobile"
-                                href="<?php echo e(route('front.astrologers.getBlog')); ?>"><img src="<?php echo e(full_asset_path($blog->value)); ?>" alt="" height="20" width="20"> Blog</a>
+                            <a class="nav-link font-weight-semi-bold"
+                                href="<?php echo e(route('front.astrologers.getBlog')); ?>"><img src="<?php echo e(full_asset_path($blog->value)); ?>" alt="" height="18" width="18"> Blog</a>
                         </li>
-                         <li class="nav-item d-lg-none mb-2 mt-2 text-center">
-                            <a class="nav-link font-weight-semi-bold nav-link-mobile">
-                                <button type="button" class="btn btn-success w-100" data-bs-toggle="modal" data-bs-target="#profileBoostModal">
-                                    Boost My Profile
-                                </button>
+
+                        <!-- Mobile specific buttons inside collapse -->
+                        <div class="d-lg-none mt-3 border-top pt-3 w-100" style="color:white">
+                            <li class="nav-item mb-2 text-center text-white">
+                                <input type="hidden" name="astrologerId" value="<?php echo e(astroauthcheck()['astrologerId']); ?>">
+                                <a href="<?php echo e(route('front.talkList')); ?>" class="btn btn-chat w-100 text-white"><i class="fa-solid fa-circle-play mr-2"></i> Go Live</a>
+                            </li>
+
+                            <li class="nav-item mb-2 text-center text-white">
+                                <a href="javascript:void(0);" id="mobileScheduleLiveBtn" class="btn btn-chat w-100 text-white">
+                                    <i class="fa-solid fa-video mr-2"></i> Live Schedule
                                 </a>
                             </li>
 
-                        <div style="display: inline-flex; align-self: center;">
-                            <li class="nav-item d-lg-none mb-2 mt-2 text-center">
-                                <input type="hidden" name="astrologerId" value="<?php echo e(astroauthcheck()['astrologerId']); ?>">
-                                <a href="<?php echo e(route('front.talkList')); ?>" id="goLiveBtn"
-                                    class="btn btn-chat goLiveBtn other-country"><i class="fa-solid fa-circle-play"></i>
-                                    Go Live</a>
+                            <li class="nav-item mb-2 text-center text-white">
+                                <a href="<?php echo e(route('astro.schedules')); ?>" class="btn btn-chat w-100 text-white"><i class="fa-solid fa-list-ul mr-2"></i> Schedule List</a>
                             </li>
-
-                            <li class="nav-item d-lg-none mb-2 mt-2 text-center">
-                                <form class="m-0">
-                                    <input type="hidden" name="astrologerId" value="">
-                                    <a href="javascript:void(0);" id="mobileScheduleLiveBtn"
-                                        class="btn btn-chat other-country">
-                                        <i class="fa-solid fa-video me-2"></i> &nbsp;&nbsp; Live Schedule
-                                    </a>
-                                </form>
-                            </li>
-
-
-                            <li class="nav-item d-lg-none mb-2 mt-2 text-center">
-                                <input type="hidden" name="astrologerId" value="<?php echo e(astroauthcheck()['astrologerId']); ?>">
-                                <a href="<?php echo e(route('astro.schedules')); ?>" id="ScheduleListBtn"
-                                    class="btn btn-chat other-country"><i class="fa-solid fa-list-ul me-2"></i>
-                                    Schedule List</a>
-                            </li>
-
-                           
                         </div>
                     </ul>
                 </div>
+
+                </div>
             </div>
         </nav>
+
+
+
+       
     </div>
 
 
@@ -826,49 +665,7 @@ $getsystemflag = collect($systemFlags);
         </div>
     </div>
 
-    <!-- Profile Boost Modal -->
-    <div class="modal fade" id="profileBoostModal" tabindex="-1" aria-labelledby="profileBoostModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
-            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-
-                <!-- Header -->
-                <div class="modal-header text-white border-0" style="background: linear-gradient(135deg, #4F46E5, #3B82F6);">
-                    <h5 class="modal-title fw-bold text-white" id="profileBoostModalLabel">✨ Confirm Profile Boost</h5>
-                </div>
-
-                <!-- Body -->
-                <form id="profileBoostForm" action="<?php echo e(route('front.astrologers.profile-boost-store')); ?>" method="post">
-                    <div class="modal-body p-4">
-                        <?php echo csrf_field(); ?>
-
-                        <div class="row mb-3">
-                            <div class="col-md-6 mb-2"><strong>💬 Chat Commission:</strong> <?php echo e($profileBoostData['recordList']['chat_commission']); ?>%</div>
-                            <div class="col-md-6 mb-2"><strong>📞 Call Commission:</strong> <?php echo e($profileBoostData['recordList']['call_commission']); ?>%</div>
-                            <div class="col-md-6 mb-2"><strong>🎥 Video Call Commission:</strong> <?php echo e($profileBoostData['recordList']['video_call_commission']); ?>%</div>
-                            <div class="col-md-6 mb-2"><strong>⚡ Remaining Boosts:</strong> <?php echo e($profileBoostData['recordList']['remaining_boost']); ?></div>
-                        </div>
-
-                        <div class="p-3 rounded-3 bg-light">
-                            <h6 class="fw-bold mb-3 text-primary">🌟 Profile Boost Benefits:</h6>
-                            <ul class="mb-0 ps-3">
-                                <?php $__currentLoopData = $profileBoostData['recordList']['profile_boost_benefits']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $benefit): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                                <li class="mb-2"><?php echo e($benefit); ?></li>
-                                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
-                            </ul>
-                        </div>
-                    </div>
-
-                    <!-- Footer -->
-                    <div class="modal-footer border-0 d-flex justify-content-end gap-2 p-3">
-                        <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-gradient px-4 fw-semibold" id="boostSubmit">Boost Now 🚀</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- Gradient Button + Smooth Animation Styles -->
+    <!-- Script -->
     <style>
         .btn-gradient {
             background: linear-gradient(135deg, #4F46E5, #3B82F6);
@@ -920,37 +717,7 @@ $getsystemflag = collect($systemFlags);
 <script>
 
     $(document).ready(function () {
-    $("#profileBoostForm").on("submit", function (e) {
-        e.preventDefault();
 
-        let form = $(this);
-        let url = form.attr("action");
-        let formData = form.serialize();
-
-        $("#boostSubmit").prop("disabled", true).text("Boosting... 🚀");
-
-        $.ajax({
-            type: "POST",
-            url: url,
-            data: formData,
-            success: function (response) {
-                if(response.success){
-                    toastr.success("🎉 Profile boosted successfully!");
-                    $("#boostSubmit").prop("disabled", false).text("Boost Now 🚀");
-                    $("#profileBoostModal").modal("hide");
-                }else{
-                    toastr.error(response.message);
-
-                }
-
-                // Close modal (replace #profileBoostModal with your modal ID)
-            },
-            error: function (xhr) {
-                toastr.error("❌ Something went wrong. Please try again.");
-                $("#boostSubmit").prop("disabled", false).text("Boost Now 🚀");
-            }
-        });
-    });
 });
   $('#scheduleForm').on('submit', function(e) {
     e.preventDefault();

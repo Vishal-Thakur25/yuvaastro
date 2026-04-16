@@ -1197,8 +1197,11 @@ $apikey = DB::table('systemflag')->where('name', 'googleMapApiKey')->first();
             });
         });
 
-        document.getElementById('clearButton').addEventListener('click', function () {
-            window.location.href = "{{ route('front.reportList') }}"; 
-        });
+        const clearButton = document.getElementById('clearButton');
+        if (clearButton) {
+            clearButton.addEventListener('click', function () {
+                window.location.href = "{{ route('front.reportList') }}"; 
+            });
+        }
     </script>
 @endsection

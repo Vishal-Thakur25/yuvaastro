@@ -104,8 +104,14 @@ class AstrologerChatController extends Controller
         } elseif ($sortBy === 'priceLowToHigh') {
             $astrologerQuery->orderBy('astrologers.charge', 'ASC');
         } else {
-            // Default random + boosted + online + rating order
+            // Default pinned + boosted + online + rating order
             $astrologerQuery->orderByRaw('
+            CASE
+                WHEN astrologers.is_pinned = 1 THEN 1
+                ELSE 2
+            END
+        ')
+            ->orderByRaw('
             CASE
                 WHEN abp.astrologer_id IS NOT NULL THEN 1
                 ELSE 2

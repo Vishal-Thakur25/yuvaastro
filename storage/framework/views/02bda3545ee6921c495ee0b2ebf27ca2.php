@@ -218,7 +218,7 @@ function googleTranslateInit() {
         // Use MutationObserver to detect when the dropdown is rendered
         const observer = new MutationObserver((mutationsList, observer) => {
             const selectLanguageElement = document.querySelector('.goog-te-combo');
-            if (selectLanguageElement && selectLanguageElement.options.length > 0) {
+            if (selectLanguageElement && selectLanguageElement.options && selectLanguageElement.options.length > 0) {
                 // Change the default text from "Select Language" to "English"
                 selectLanguageElement.options[0].text = 'English';
                 observer.disconnect(); // Stop observing once the change is made

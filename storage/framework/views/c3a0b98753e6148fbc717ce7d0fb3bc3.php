@@ -814,28 +814,26 @@ $(document).ready(function() {
         });
     });
 
-    function initializeAutocomplete(inputId) {
+    function initializeAutocomplete(inputId, latId, lngId) {
         var input = document.getElementById(inputId);
         if (!input || !window.google || !google.maps || !google.maps.places) return;
 
         var autocomplete = new google.maps.places.Autocomplete(input);
-        var latitude = document.getElementById('latitude');
-        var longitude = document.getElementById('longitude');
+        var latitude = document.getElementById(latId || 'latitude');
+        var longitude = document.getElementById(lngId || 'longitude');
 
-        autocomplete.addListener('place_changed', function(event) {
+        autocomplete.addListener('place_changed', function() {
             var place = autocomplete.getPlace();
-            if (place.hasOwnProperty('place_id')) {
-                if (!place.geometry) {
-                    return;
-                }
+            if (place.geometry) {
                 if (latitude && longitude) {
                     latitude.value = place.geometry.location.lat();
                     longitude.value = place.geometry.location.lng();
                 }
             } else {
+                // If geometry is not available, try to search for it using text search
                 var service = new google.maps.places.PlacesService(document.createElement('div'));
                 service.textSearch({
-                    query: place.name
+                    query: input.value
                 }, function(results, status) {
                     if (status == google.maps.places.PlacesServiceStatus.OK && latitude && longitude) {
                         latitude.value = results[0].geometry.location.lat();
@@ -844,9 +842,17 @@ $(document).ready(function() {
                 });
             }
         });
+
+        // Clear coordinates if input is cleared
+        input.addEventListener('input', function() {
+            if (this.value === '') {
+                if (latitude) latitude.value = '';
+                if (longitude) longitude.value = '';
+            }
+        });
     }
     // Initialize when the page loads
-    initializeAutocomplete('BirthPlace');
+    initializeAutocomplete('BirthPlace', 'latitude', 'longitude');
 
     // Initialize Main Banner Slider
     $('.ib-main-slider').owlCarousel({
@@ -927,6 +933,15 @@ $(document).ready(function() {
             var form = document.getElementById('callintakeForm');
             if (form.checkValidity() === false) {
                 form.reportValidity();
+                return;
+            }
+
+            // Location Validation
+            var lat = $('#latitude').val();
+            var lon = $('#longitude').val();
+            if (!lat || !lon) {
+                toastr.error('Please select a valid birthplace from the suggested list to continue.');
+                $('#BirthPlace').focus();
                 return;
             }
 
@@ -1039,9 +1054,12 @@ $(document).ready(function() {
         });
     });
 
-    document.getElementById('clearButton').addEventListener('click', function() {
-        window.location.href = "<?php echo e(route('front.talkList')); ?>";
-    });
+    const clearButton = document.getElementById('clearButton');
+    if (clearButton) {
+        clearButton.addEventListener('click', function() {
+            window.location.href = "<?php echo e(route('front.talkList')); ?>";
+        });
+    }
 </script>
 
 
@@ -3560,20 +3578,6 @@ $(document).ready(function() {
 
 <script src="https://maps.googleapis.com/maps/api/js?key=<?php echo e($apikey->value ?? ''); ?>&libraries=places"></script>
 <script>
-    function initializeAutocomplete(inputId, latitudeId, longitudeId) {
-        var input = document.getElementById(inputId);
-        var latitude = document.getElementById(latitudeId);
-        var longitude = document.getElementById(longitudeId);
-        if(!input) return;
-        const autocomplete = new google.maps.places.Autocomplete(input);
-        autocomplete.addListener('place_changed', function() {
-            var place = autocomplete.getPlace();
-            if (place.geometry) {
-                latitude.value = place.geometry.location.lat();
-                longitude.value = place.geometry.location.lng();
-            }
-        });
-    }
     $(document).ready(function() {
         initializeAutocomplete('boyaddress', 'boylatitude', 'boylongitude');
         initializeAutocomplete('girladdress', 'girllatitude', 'girllongitude');
@@ -3682,17 +3686,17 @@ $(document).ready(function() {
     document.addEventListener("DOMContentLoaded", function() {
       if (!localStorage.getItem("hidemyModal")) {
         var modalElement = document.getElementById('autoModal');
-        var myModal = new bootstrap.Modal(modalElement);
-        myModal.show();
+        if (modalElement) {
+          var myModal = new bootstrap.Modal(modalElement);
+          myModal.show();
 
-        // document.getElementById('doNotShowmodule').addEventListener('click', function() {
-        //   localStorage.setItem("hidemyModal", "true");
-        //   myModal.hide();
-        // });
-
-        document.getElementById('closeModalBtn').addEventListener('click', function() {
-          myModal.hide();
-        });
+          var closeModalBtn = document.getElementById('closeModalBtn');
+          if (closeModalBtn) {
+            closeModalBtn.addEventListener('click', function() {
+              myModal.hide();
+            });
+          }
+        }
       }
     });
   </script>

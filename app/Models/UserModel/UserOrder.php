@@ -12,6 +12,7 @@ class UserOrder extends Model
     protected $table = 'order_request';
     public $timestamps = false;
     protected $fillable = [
+        'quantity',
         'productCategoryId',
         'productId',
         'orderAddressId',
@@ -27,7 +28,14 @@ class UserOrder extends Model
         'pro_recommend_id',
         'coupon_code',
         'coupon_discount_amount',
-        'coupon_astrologer_id'
+        'coupon_astrologer_id',
+        'shiprocket_order_id',
+        'shiprocket_shipment_id',
+        'awb_code',
+        'courier_name',
+        'tracking_status',
+        'label_url',
+        'tracking_url'
     ];
 
     public $appends=['payableAmount','totalPayable'];

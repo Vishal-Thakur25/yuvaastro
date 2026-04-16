@@ -945,11 +945,16 @@ $authUserInitial = Str::upper(Str::substr(trim($authUserName), 0, 1)) ?: 'U';
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ route('front.reportList') }}">
-                            <!-- <img src="{{ asset('frontend/homeimage/report.png') }}" alt="Reports">  -->
-                            Reports
+                        <a class="nav-link" href="{{ route('front.allOfferings') }}">
+                            Offerings
                         </a>
                     </li>
+                    <!-- <li class="nav-item">
+                        <a class="nav-link" href="{{ route('front.reportList') }}">
+                            
+                            Reports
+                        </a>
+                    </li> -->
                     <li class="nav-item">
                         <a class="nav-link" href="{{ route('front.horoScope') }}">
                             <!-- <img src="{{ full_asset_path($daily_horoscope->value)}}" alt="Horoscope"> -->

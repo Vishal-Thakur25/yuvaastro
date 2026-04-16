@@ -397,7 +397,7 @@
                             <div class="col-lg-12 col-12 ">
                                 <div class="mb-3 ">
 
-                                    <form class="font-14" method="post" id="orderAddress" autocomplete="off">
+                                    <form class="font-14" method="POST" id="orderAddress" action="javascript:void(0);" onsubmit="return false;" autocomplete="off">
                                         <input type="hidden" name="userId" value="<?php echo e(authcheck()['id']); ?>">
                                         
                                         <div class="row">
@@ -529,7 +529,7 @@
                                     </a>
                                 </div>
 
-                                <form class="px-3 font-14" method="post" id="orderForm" autocomplete="off">
+                                <form class="px-3 font-14" method="POST" id="orderForm" action="javascript:void(0);" onsubmit="return false;" autocomplete="off">
                                     <div class="checkout-address-wrap">
                                     <div class="table-responsive">
                                         <table class="table checkout-table font-14 mb-0 text-center">
@@ -1052,6 +1052,12 @@
                         });
                     }
                 });
+            });
+
+            // Handle Enter key for orderForm
+            $('#orderForm').on('submit', function(e) {
+                e.preventDefault();
+                $('#orderBtn').click();
             });
         });
     </script>

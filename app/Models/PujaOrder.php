@@ -49,7 +49,11 @@ class PujaOrder extends Model
         'coupon_discount_amount',
         'coupon_astrologer_id',
         'group_puja_id',
+        'selected_chadhava',
+    ];
 
+    protected $casts = [
+        'selected_chadhava' => 'array',
     ];
 
 

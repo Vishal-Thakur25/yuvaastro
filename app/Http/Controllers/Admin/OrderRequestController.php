@@ -184,4 +184,42 @@ class OrderRequestController extends Controller
         fclose($handle);
         return Response::download($filename, "astrologerEarning.csv", $headers);
     }
+
+    public function downloadShiprocketLabel(Request $request)
+    {
+        try {
+            $order = UserOrder::find($request->id);
+            if (!$order || !$order->shiprocket_shipment_id) {
+                return back()->with('error', 'Shipment ID not found');
+            }
+
+            $shiprocketService = new \App\Services\ShiprocketService();
+            $labelUrl = $shiprocketService->getLabel($order->shiprocket_shipment_id);
+
+            if ($labelUrl) {
+                return redirect($labelUrl);
+            }
+
+            return back()->with('error', 'Label not generated yet');
+        } catch (\Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function trackShiprocketOrder(Request $request)
+    {
+        try {
+            $order = UserOrder::find($request->id);
+            if (!$order || !$order->awb_code) {
+                return response()->json(['success' => false, 'message' => 'AWB code not found']);
+            }
+
+            $shiprocketService = new \App\Services\ShiprocketService();
+            $tracking = $shiprocketService->getTracking($order->awb_code);
+
+            return response()->json(['success' => true, 'data' => $tracking]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()]);
+        }
+    }
 }

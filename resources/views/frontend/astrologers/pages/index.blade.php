@@ -722,7 +722,14 @@ select option {
                        }
                     },
                     error: function(xhr) {
-                        toastr.error(JSON.parse(xhr.responseText).error.paymentMethod[0]);
+                        let msg = 'An error occurred';
+                        try {
+                            const response = JSON.parse(xhr.responseText);
+                            msg = response.message || response.error || msg;
+                        } catch (e) {
+                            msg = xhr.statusText || msg;
+                        }
+                        toastr.error(msg);
                     }
                 });
             }
@@ -754,7 +761,14 @@ select option {
                         window.location.href = "{{ route('front.astrologercall') }}" + "?callId=" + callId + "&call_type=" + callType;
                     },
                     error: function(xhr) {
-                        toastr.error(JSON.parse(xhr.responseText).error.paymentMethod[0]);
+                        let msg = 'An error occurred';
+                        try {
+                            const response = JSON.parse(xhr.responseText);
+                            msg = response.message || response.error || msg;
+                        } catch (e) {
+                            msg = xhr.statusText || msg;
+                        }
+                        toastr.error(msg);
                     }
                 });
             },
@@ -765,7 +779,7 @@ select option {
     }
 
     // Example usage
-    handleCallAcceptance(callId, formData, '{{$token}}', '{{$channel_name}}', call_method,call_type, '<?=$agoraAppIdValue->value; ?>', '<?=$agorcertificateValue->value; ?>');
+    handleCallAcceptance(callId, formData, '{{$token}}', '{{$channel_name}}', call_method,call_type, '{{ $agoraAppIdValue->value ?? '' }}', '{{ $agorcertificateValue->value ?? '' }}');
 
 
         });

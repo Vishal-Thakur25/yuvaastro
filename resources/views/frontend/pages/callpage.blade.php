@@ -508,7 +508,7 @@ $call_type = request()->query('call_type');
                 const serverSecret = "{{ systemflag('zegoServerSecret') }}";
                 const userID = "{{ $userId }}";
                 const userName = @json(authcheck()['name'] ?? 'User');
-                const roomID = document.getElementById('channel').value;
+                const roomID = document.getElementById('channel').value || "AstroWayGuru{{ $callrequest->id }}";
                 const isVideoCall = "{{ $call_type }}" == "11";
                 const scenarioMode = ZegoUIKitPrebuilt.OneONoneCall || ZegoUIKitPrebuilt.GroupCall;
 

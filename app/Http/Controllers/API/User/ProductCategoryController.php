@@ -25,8 +25,12 @@ class ProductCategoryController extends Controller
             $productCategory->whereRaw("name LIKE '%" . $s . "%' ");
         }
 
-        // Only active categories
-        $productCategory = $productCategory->where('isActive', '=', true);
+        // Only active and non-deleted categories
+        $productCategory = $productCategory->where('isActive', '=', true)
+            ->where(function($q) {
+                $q->where('isDelete', '=', 0)
+                  ->orWhereNull('isDelete');
+            });
 
         // Total count
         $productCategoryCount = $productCategory->count();

@@ -1788,17 +1788,17 @@ $countries = DB::table('countries')
     document.addEventListener("DOMContentLoaded", function() {
         if (!localStorage.getItem("hidemyModal")) {
             var modalElement = document.getElementById('intake');
-            var myModal = new bootstrap.Modal(modalElement);
-            myModal.show();
+            if (modalElement) {
+                var myModal = new bootstrap.Modal(modalElement);
+                myModal.show();
 
-            // document.getElementById('doNotShowmodule').addEventListener('click', function() {
-            //   localStorage.setItem("hidemyModal", "true");
-            //   myModal.hide();
-            // });
-
-            document.getElementById('closeModalBtn').addEventListener('click', function() {
-                myModal.hide();
-            });
+                var closeBtn = document.getElementById('closeModalBtn');
+                if (closeBtn) {
+                    closeBtn.addEventListener('click', function() {
+                        myModal.hide();
+                    });
+                }
+            }
         }
     });
 </script>
@@ -2282,8 +2282,11 @@ $apikey = DB::table('systemflag')->where('name', 'googleMapApiKey')->first();
         });
     });
 
-    document.getElementById('clearButton').addEventListener('click', function() {
-        window.location.href = "{{ route('front.chatList') }}";
-    });
+    const clearButton = document.getElementById('clearButton');
+    if (clearButton) {
+        clearButton.addEventListener('click', function() {
+            window.location.href = "{{ route('front.chatList') }}";
+        });
+    }
 </script>
 @endsection

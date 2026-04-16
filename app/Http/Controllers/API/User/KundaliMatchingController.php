@@ -175,26 +175,56 @@ class KundaliMatchingController extends Controller
 
 
         // Fetching API key from the database
-        $api_key = DB::table('systemflag')->where('name', 'vedicAstroAPI')->first();
+        $api_key = DB::table('systemflag')->where('name','vedicAstroAPI')->first();
+
+        if (!$api_key) {
+            return response()->json([
+                'error' => true,
+                'message' => 'Vedic Astro API key is not configured in the system.',
+                'status' => 500,
+            ], 500);
+        }
 
         // Fetching the user's kundali details
-        $maleRcd = Kundali::where('id', $req->kundali_id)->first();
+        $maleRcd = $req->kundali_id ? Kundali::where('id', $req->kundali_id)->first() : null;
 
-        $intakeForm=DB::table('intakeform')->where('userId',$req->userId)->latest()->first();
+        $intakeForm = DB::table('intakeform')->where('userId', $req->userId)->latest()->first();
 
-        if($intakeForm && $intakeForm->latitude && $intakeForm->longitude && $intakeForm->timezone){
-
+        if ($intakeForm && $intakeForm->latitude && $intakeForm->longitude && $intakeForm->timezone) {
             $maleRcd = (object) [
                 'name' => $intakeForm->name,
                 'gender' => $intakeForm->gender,
                 'birthDate' => $intakeForm->birthDate,
-                'birthTime' => date('H:i',strtotime($intakeForm->birthTime)),
+                'birthTime' => date('H:i', strtotime($intakeForm->birthTime)),
                 'latitude' => $intakeForm->latitude,
                 'longitude' => $intakeForm->longitude,
                 'birthPlace' => $intakeForm->birthPlace,
                 'timezone' => $intakeForm->timezone,
             ];
+        }
 
+        // Fallback 2: If still no record or incomplete record, try user's saved Kundalis
+        if (!$maleRcd && $req->userId) {
+            $savedKundali = Kundali::where('createdBy', $req->userId)
+                ->whereNotNull('latitude')
+                ->whereNotNull('longitude')
+                ->latest()
+                ->first();
+            if ($savedKundali) {
+                $maleRcd = $savedKundali;
+            }
+        }
+
+        if (!$maleRcd) {
+            $msg = 'Kundali profile or intake form not found for this user.';
+            if ($intakeForm) {
+                $msg = 'Birth location data is missing in the intake form. Please ask the user to re-select their birth place.';
+            }
+            return response()->json([
+                'error' => true,
+                'message' => $msg,
+                'status' => 200,
+            ], 200);
         }
 
         // List of divisional charts to retrieve

@@ -109,8 +109,22 @@
                                                 </div>
                                             </td>
 
-                                            <td class="text-center" style="cursor:pointer;">
-                                                <?php if(!empty($pujadata->group_puja_id)): ?>
+                                             <td class="text-center" style="cursor:pointer;">
+                                                <?php if(!empty($pujadata->selected_chadhava) && count($pujadata->selected_chadhava) > 0): ?>
+                                                    <div class="text-left small">
+                                                        <strong class="d-block mb-1 border-bottom">Offerings:</strong>
+                                                        <?php $__currentLoopData = $pujadata->selected_chadhava; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $chadhava): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                                            <div class="d-flex justify-content-between mb-1">
+                                                                <span class="text-muted"><?php echo e($chadhava['name']); ?>:</span>
+                                                                <span class="fw-bold"><?php echo e($currency->value); ?><?php echo e(number_format($chadhava['price'], 2)); ?></span>
+                                                            </div>
+                                                        <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                                                        <?php if(!empty($pujadata->package)): ?>
+                                                            <strong class="d-block mt-2 mb-1 border-bottom">Package:</strong>
+                                                            <span><?php echo e($pujadata->package->title); ?></span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                <?php elseif(!empty($pujadata->group_puja_id)): ?>
                                                     <span>Group Participation</span>
                                                 <?php else: ?>
                                                     <a class="color-red" data-toggle="modal" data-target="#packageDetailsModal"

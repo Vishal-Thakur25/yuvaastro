@@ -27,11 +27,6 @@ class HoroscopeController extends Controller
         $session = new Session();
         
         $astrologerId = astroauthcheck()['astrologerId'] ?? null;
-        // In the original, it uses $token to call api, and API uses Auth::guard('api')->user()->id.
-        // For astrologers, we might need a different way to get the relevant user ID if they are viewing user kundalis.
-        // But the original code just passed the token.
-        // Let's assume for now they want THEIR user ID if applicable, or we use null and let the trait handle it.
-        // Actually, KundaliController uses Auth::user() or authcheck().
         
         $user = Auth::user();
         if (!$user && authcheck()) {
@@ -42,6 +37,12 @@ class HoroscopeController extends Controller
         $getkundaliprice = $this->getInternalKundaliPrice($userId);
         $getkundali = $this->getInternalKundalis($userId);
         
+        if (isset($getkundali['recordList'])) {
+            $getkundali['recordList'] = collect($getkundali['recordList'])->filter(function ($item) {
+                return !empty($item['name']);
+            })->values()->toArray();
+        }
+
         $getsystemflag = $this->getInternalSystemFlag();
         $getsystemflag_list = collect($getsystemflag['recordList']);
         $currency = $getsystemflag_list->where('name', 'currencySymbol')->first();
@@ -51,6 +52,18 @@ class HoroscopeController extends Controller
             'getkundaliprice' => $getkundaliprice,
             'currency' => $currency,
             'getsystemflag' => $getsystemflag_list,
+        ]);
+    }
+
+    public function horoScope(Request $request)
+    {
+        if(!astroauthcheck())
+        return redirect()->route('front.astrologerlogin');
+
+        Artisan::call('cache:clear');
+        $gethoroscopesign = $this->getInternalHoroscopeSign();
+        return view('frontend.astrologers.pages.horoscopesign', [
+            'gethoroscopesign' => $gethoroscopesign,
         ]);
     }
     public function kundaliMatch(Request $request)
@@ -172,18 +185,6 @@ class HoroscopeController extends Controller
         return $time->getOffset() / 3600; // Convert seconds to hours
     }
     #--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-    public function horoScope(Request $request)
-    {
-        if(!astroauthcheck())
-        return redirect()->route('front.astrologerlogin');
-
-        Artisan::call('cache:clear');
-        $gethoroscopesign = $this->getInternalHoroscopeSign();
-        return view('frontend.astrologers.pages.horoscopesign', [
-            'gethoroscopesign' => $gethoroscopesign,
-        ]);
-    }
-     #--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
     public function dailyHoroscope(Request $request,$slug)
     {
         if(!astroauthcheck())

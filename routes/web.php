@@ -80,6 +80,7 @@ use App\Http\Controllers\Admin\TrainingVideoController;
 use App\Http\Controllers\Admin\UserReminderController;
 use App\Http\Controllers\Admin\SendScheduledNotificationsController;
 use App\Http\Controllers\Admin\AdminGetTDSCommissionController;
+use App\Http\Controllers\Admin\TransactionController;
 
 try {
     $professionTitle = DB::table('systemflag')
@@ -169,6 +170,7 @@ Route::post('editAstroMallApi', [AstroMallController::class, 'editAstroMallApi']
 Route::post('editAdsVideoApi', [AdsVideoController::class, 'editAdsVideoApi'])->name('editAdsVideoApi')->middleware('permission:edit');
 Route::post('editNewsApi', [NewsController::class, 'editNews'])->name('editNewsApi')->middleware('permission:edit');
 Route::post('verified'.$professionTitle.'Api', [AstrologerController::class, 'verifiedAstrologerApi'])->name('verifiedAstrologerApi');
+Route::post('pinned'.$professionTitle.'Api', [AstrologerController::class, 'pinnedAstrologerApi'])->name('pinnedAstrologerApi');
 Route::post('skillStatusApi', [SkillController::class, 'skillStatusApi'])->name('skillStatusApi');
 Route::post('giftStatusApi', [GiftController::class, 'giftStatusApi'])->name('giftStatusApi');
 Route::post('couponStatusApi', [CouponController::class, 'couponStatusApi'])->name('couponStatusApi');
@@ -427,6 +429,11 @@ Route::group(['middleware' => ['web']], function () use($professionTitle) {
         Route::get('/wallet-history-csv', [WithdrawlController::class, 'downloadwallethistoryCSV'])->name('downloadwallethistorycsv');
         Route::get('/wallet-history-pdf', [WithdrawlController::class, 'downloadwallethistoryPDF'])->name('downloadwallethistorypdf');
 
+        // Unified Transactions
+        Route::get('all-transactions', [TransactionController::class, 'index'])->name('all-transactions');
+        Route::get('export-transactions-csv', [TransactionController::class, 'exportCSV'])->name('exportTransactionsCSV');
+        Route::get('export-transactions-pdf', [TransactionController::class, 'exportPDF'])->name('exportTransactionsPDF');
+
 
 
 
@@ -471,6 +478,10 @@ Route::group(['middleware' => ['web']], function () use($professionTitle) {
         Route::post('orderrequest', [OrderRequestController::class, 'getOrderRequest'])->name('orderrequest');
         Route::get('orders', [OrderController::class, 'getOrders'])->name('orders');
         Route::post('orders', [OrderController::class, 'getOrders'])->name('orders');
+
+        // Shiprocket routes
+        Route::get('download-shiprocket-label/{id}', [OrderRequestController::class, 'downloadShiprocketLabel'])->name('download-shiprocket-label');
+        Route::get('track-shiprocket-order/{id}', [OrderRequestController::class, 'trackShiprocketOrder'])->name('track-shiprocket-order');
 
 
 
@@ -698,13 +709,14 @@ Route::group(['middleware' => ['web']], function () use($professionTitle) {
 
 
 
+/*
     Route::get('profile-boost', [ProfileBoostController::class, 'addProfileBoost'])->name('profile-boost');
      Route::post('profile/store', [ProfileBoostController::class, 'store'])->name('profile.store')->middleware('permission:add');
      Route::get('profile-list', [ProfileBoostController::class, 'getProfileList'])->name('profile-list');
 
     Route::get('profile-boost/edit/{id}', [ProfileBoostController::class, 'editprofileboost'])->name('profile-boost');
     Route::post('profile-boost/update/{id}', [ProfileBoostController::class, 'update'])->name('profile-boost.update')->middleware('permission:edit');
-
+*/
     Route::get('kundali-prices', [KundaliReportController::class, 'kundaliPrices'])->name('kundali-prices');
     Route::post('editkundaliAmount', [KundaliReportController::class, 'editkundaliAmount'])->name('editkundaliAmount')->middleware('permission:edit');
 
@@ -729,7 +741,7 @@ Route::group(['middleware' => ['web']], function () use($professionTitle) {
     Route::delete('keyword-delete/{id}', [DataMonitorController::class, 'deleteKeyword'])->name('delete.keyword')->middleware('permission:delete');
 
 
-    Route::get('profile-boost-history', [ProfileBoostController::class, 'profileBoostHistory'])->name('profileBoostHistory');
+    // Route::get('profile-boost-history', [ProfileBoostController::class, 'profileBoostHistory'])->name('profileBoostHistory');
     Route::get('product-reccomend', [OrderController::class, 'productRecommend'])->name('productRecommend');
 
     Route::get('assistants', [AstrologerController::class, 'astrologerAssistant'])->name('astrologerAssistant');

@@ -818,7 +818,7 @@ $token = $session->get('token');
         min-width: 88px;
         padding: 0.7rem 1rem;
         border: 1px solid rgba(91, 43, 134, 0.18);
-        background: #fff;
+        background: #fff !important;
         color: #4a3560;
         font-size: 13px;
         font-weight: 700;
@@ -831,7 +831,7 @@ $token = $session->get('token');
     .call-list-page #callintake .btn-group-toggle .btn-light.active,
     .call-list-page #callintake .btn-group-toggle .btn-light:hover,
     .call-list-page #callintake .btn-group-toggle .btn-light:focus {
-        background: var(--theme-purple-dark);
+        background: var(--theme-purple-dark) !important;
         border-color: var(--theme-purple-dark);
         color: #fff;
         box-shadow: 0 14px 28px rgba(91, 43, 134, 0.16);
@@ -1906,7 +1906,7 @@ $randomAstrologer = DB::table('astrologers')
                                                 </button>
                                                 <button type="submit"
                                                     class="btn btn-block"
-                                                    id="intakeBtn">Start Call</button>
+                                                    id="intakeBtn">Start Chat</button>
                                             </div>
                                         </div>
                                     </div>
@@ -1932,18 +1932,18 @@ $randomAstrologer = DB::table('astrologers')
 <script>
     document.addEventListener("DOMContentLoaded", function() {
         if (!localStorage.getItem("hidemyModal")) {
-            var modalElement = document.getElementById('intake');
-            var myModal = new bootstrap.Modal(modalElement);
-            myModal.show();
+            var modalElement = document.getElementById('intake') || document.getElementById('callintake');
+            if (modalElement) {
+                var myModal = new bootstrap.Modal(modalElement);
+                myModal.show();
 
-            // document.getElementById('doNotShowmodule').addEventListener('click', function() {
-            //   localStorage.setItem("hidemyModal", "true");
-            //   myModal.hide();
-            // });
-
-            document.getElementById('closeModalBtn').addEventListener('click', function() {
-                myModal.hide();
-            });
+                var closeModalBtn = document.getElementById('closeModalBtn');
+                if (closeModalBtn) {
+                    closeModalBtn.addEventListener('click', function() {
+                        myModal.hide();
+                    });
+                }
+            }
         }
     });
 </script>
@@ -2603,9 +2603,12 @@ $apikey = DB::table('systemflag')->where('name', 'googleMapApiKey')->first();
         });
     });
 
-    document.getElementById('clearButton').addEventListener('click', function() {
-        window.location.href = "{{ route('front.talkList') }}";
-    });
+    const clearButton = document.getElementById('clearButton');
+    if (clearButton) {
+        clearButton.addEventListener('click', function() {
+            window.location.href = "{{ route('front.talkList') }}";
+        });
+    }
 </script>
 
 

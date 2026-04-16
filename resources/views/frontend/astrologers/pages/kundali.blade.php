@@ -286,14 +286,15 @@
                                         style="height: 399px; overflow-y: overlay; overflow-x: hidden; ">
                                         <div>
                                             <ul class="list-unstyled py-2">
-                                                @foreach ($getkundali['recordList'] as $getkundali)
+                                                @foreach ($getkundali['recordList'] as $kundaliItem)
+                                                    @if($kundaliItem && isset($kundaliItem['name']))
                                                     <li class="ui-menu-item border-bottom px-3 mt-2">
                                                         <div class="row mb-2">
                                                             <div class="col-10">
                                                                 <div class="row">
                                                                     <div class="col-auto d-flex">
                                                                         @php
-                                                                            $first_character = substr($getkundali['name'],0,1,);
+                                                                            $first_character = substr($kundaliItem['name'],0,1,);
                                                                         @endphp
                                                                         <span
                                                                             class="rounded-25 font-14 text-white p-1 align-self-center text-center"
@@ -302,32 +303,24 @@
                                                                         </span>
                                                                     </div>
                                                                     <div class="col pl-1">
-                                                                        <a href="{{ route('front.astrologers.kundaliReport', ['kundali_id' => $getkundali['id']]) }}" class="colorblack">
+                                                                        <a href="{{ route('front.astrologers.kundaliReport', ['kundali_id' => $kundaliItem['id']]) }}" class="colorblack">
                                                                             <p
                                                                                 class="mb-0 font-13 font-weight-semi-bold small">
-                                                                                Name : {{ $getkundali['name'] }}</p>
+                                                                                Name : {{ $kundaliItem['name'] }}</p>
                                                                             <p class="mb-0 font-12">
-                                                                                Dob : {{ date("d-m-Y" ,strtotime($getkundali['birthDate'])) }}</p>
+                                                                                Dob : {{ date("d-m-Y" ,strtotime($kundaliItem['birthDate'])) }}</p>
                                                                             <p class="mb-0 font-12">
-                                                                                Pob :  {{ $getkundali['birthPlace'] }}</p>
+                                                                                Pob :  {{ $kundaliItem['birthPlace'] }}</p>
                                                                             <p class="mb-0 font-12">
-                                                                            Created At : {{ date("d-m-Y" ,strtotime($getkundali['created_at'])) }}</p>
+                                                                            Created At : {{ date("d-m-Y" ,strtotime($kundaliItem['created_at'])) }}</p>
                                                                         </a>
                                                                     </div>
                                                                 </div>
 
                                                             </div>
-                                                            {{-- <form class="deletekundaliform">
-                                                                <input type="hidden" value="{{ $getkundali['id']}}" name="id">
-                                                                <div class="col-2 text-center align-self-center mt-2">
-                                                                    <a class="deletekundali">
-                                                                        <i class="fa-solid fa-trash color-red"></i>
-                                                                    </a>
-
-                                                                </div>
-                                                            </form> --}}
                                                         </div>
                                                     </li>
+                                                    @endif
                                                 @endforeach
                                             </ul>
                                         </div>

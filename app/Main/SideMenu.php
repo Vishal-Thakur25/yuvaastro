@@ -87,12 +87,6 @@ class SideMenu
                         'params' => "",
                         'title' => 'Commissionn rate for calls/ chats',
                     ],
-                    'profileboost' => [
-                        'icon' => 'rocket',
-                        'route_name' => 'profile-list',
-                        'params' => "",
-                        'title' => 'Profile Boost',
-                    ],
                 ],
             ],
             'astroMall' => [
@@ -269,7 +263,7 @@ class SideMenu
                     'title' => 'Notifications',
                 ],
 
-            'earning' => [
+            'support' => [
                 'icon' => 'dollar-sign',
                 'title' => 'Support Management',
                 'sub_menu' => [
@@ -304,11 +298,17 @@ class SideMenu
                         'params' => "",
                         'title' => 'Withdrawal Methods',
                     ],
-                    'withdrawal-methods' => [
+                    'wallet-history' => [
                         'icon' => 'history',
                         'route_name' => 'walletHistory',
                         'params' => "",
                         'title' => 'Wallet History',
+                    ],
+                    'all-transactions' => [
+                        'icon' => 'list',
+                        'route_name' => 'all-transactions',
+                        'params' => "",
+                        'title' => 'All Transactions',
                     ],
                 ],
             ],

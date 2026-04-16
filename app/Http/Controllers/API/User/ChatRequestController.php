@@ -31,9 +31,127 @@ class ChatRequestController extends Controller
     private function finalizeChatAcceptance(ChatRequest $chatRequest)
     {
         $chatRequest->chatStatus = 'Confirmed';
-        $chatRequest->deduction = 0;
         $chatRequest->updated_at = Carbon::now();
-        $chatRequest->totalMin = 0;
+
+        // Upfront Billing
+        $totalMin = max(0, (int) round($chatRequest->chat_duration / 60));
+        
+        $alreadyBilled = DB::table('order_request')
+            ->where('orderType', 'chat')
+            ->where('chatId', $chatRequest->id)
+            ->exists();
+
+        if (!$alreadyBilled && $totalMin > 0) {
+            $astrologer = Astrologer::find($chatRequest->astrologerId);
+            $inr_usd_conv_rate = DB::table('systemflag')->where('name', 'UsdtoInr')->select('value')->first();
+            $chargeAmount = (float) $chatRequest->chatRate;
+
+            $deduction = (!$chatRequest->isFreeSession || ($astrologer && $astrologer->emergencyChatStatus)) ? ($totalMin * $chargeAmount) : 0;
+            
+            $commission = DB::table('commissions')
+                ->where('commissionTypeId', '=', '1')
+                ->where('astrologerId', '=', $chatRequest->astrologerId)
+                ->first();
+
+            $getBoostProfile = ProfileBoosted::where('astrologer_id', $chatRequest->astrologerId)
+                ->where('boosted_datetime', '>=', Carbon::now()->subHours(24))
+                ->first();
+
+            $syscommission = DB::table('systemflag')->where('name', 'ChatCommission')->value('value') ?? 0;
+
+            $commPercent = 0;
+            if ($getBoostProfile) {
+                $boostCommission = ProfileBoost::first();
+                $commPercent = (float) ($boostCommission->chat_commission ?? 0);
+            } elseif ($commission) {
+                $commPercent = (float) $commission->commission;
+            } else {
+                $commPercent = (float) $syscommission;
+            }
+
+            // Astronomer earns for totalMin - 1
+            $astrologerEarningMin = max(0, $totalMin - 1);
+            $astrologerCommission = ($chargeAmount * $astrologerEarningMin) * (1 - ($commPercent / 100));
+            $adminCommission = $deduction - $astrologerCommission;
+
+            if ($deduction > 0) {
+                $userWallet = DB::table('user_wallets')->where('userId', $chatRequest->userId)->first();
+                if ($userWallet) {
+                    DB::table('user_wallets')->where('id', $userWallet->id)->decrement('amount', $deduction);
+                }
+
+                $astroWallet = DB::table('user_wallets')->where('userId', $astrologer->userId)->first();
+                if ($astroWallet) {
+                    DB::table('user_wallets')->where('id', $astroWallet->id)->increment('amount', $astrologerCommission);
+                } else {
+                    DB::table('user_wallets')->insert([
+                        'userId' => $astrologer->userId,
+                        'amount' => $astrologerCommission,
+                        'created_at' => Carbon::now(),
+                        'updated_at' => Carbon::now(),
+                    ]);
+                }
+
+                // Create Order Request
+                $orderId = DB::table('order_request')->insertGetId([
+                    'userId' => $chatRequest->userId,
+                    'astrologerId' => $chatRequest->astrologerId,
+                    'orderType' => 'chat',
+                    'totalPayable' => $deduction,
+                    'orderStatus' => 'Complete',
+                    'totalMin' => $totalMin,
+                    'chatId' => $chatRequest->id,
+                    'inr_usd_conversion_rate' => $inr_usd_conv_rate->value,
+                    'created_at' => Carbon::now(),
+                    'updated_at' => Carbon::now(),
+                ]);
+
+                // Transactions
+                DB::table('wallettransaction')->insert([
+                    [
+                        'userId' => $chatRequest->userId,
+                        'amount' => $deduction,
+                        'isCredit' => false,
+                        'transactionType' => 'Chat',
+                        'orderId' => $orderId,
+                        'astrologerId' => $chatRequest->astrologerId,
+                        'created_at' => Carbon::now(),
+                        'updated_at' => Carbon::now(),
+                        'inr_usd_conversion_rate' => $inr_usd_conv_rate->value,
+                    ],
+                    [
+                        'userId' => $astrologer->userId,
+                        'amount' => $astrologerCommission,
+                        'isCredit' => true,
+                        'transactionType' => 'Chat',
+                        'orderId' => $orderId,
+                        'astrologerId' => $chatRequest->astrologerId,
+                        'created_at' => Carbon::now(),
+                        'updated_at' => Carbon::now(),
+                        'inr_usd_conversion_rate' => $inr_usd_conv_rate->value,
+                    ]
+                ]);
+
+                if ($adminCommission > 0) {
+                    DB::table('admin_get_commissions')->insert([
+                        'commissionTypeId' => 1,
+                        'amount' => $adminCommission,
+                        'commissionId' => $commission ? $commission->id : null,
+                        'orderId' => $orderId,
+                        'createdBy' => $astrologer->userId,
+                        'modifiedBy' => $astrologer->userId,
+                        'inr_usd_conversion_rate' => $inr_usd_conv_rate->value,
+                        'created_at' => Carbon::now(),
+                        'updated_at' => Carbon::now(),
+                    ]);
+                }
+
+                $chatRequest->deduction = $deduction;
+                $chatRequest->totalMin = $totalMin;
+                $chatRequest->deductionFromAstrologer = $astrologerCommission;
+            }
+        }
+
         $chatRequest->save();
 
         $customerId = $chatRequest->userId;
@@ -208,6 +326,14 @@ class ChatRequestController extends Controller
             $professionTitle = $professionTitle ? $professionTitle->value : 'Partner';
 
             $astrologerOnlineOffline = DB::table('astrologers')->where('id', '=', $req->astrologerId)->first();
+            if (!$astrologerOnlineOffline) {
+                return response()->json([
+                    'recordList' => [
+                        'message' => 'Chat request cannot be sent. The ' . $professionTitle . ' was not found.',
+                    ],
+                    'status' => 404,
+                ], 404);
+            }
             if ($astrologerOnlineOffline->chatStatus == "Offline" || $astrologerOnlineOffline->chatStatus == "Busy") {
                 return response()->json([
                     'recordList' => [
@@ -835,6 +961,33 @@ class ChatRequestController extends Controller
             $totalMin = $totalSeconds / 60;
             $totalMin = round($totalMin);
 
+            // Check if already billed upfront
+            $alreadyBilledRecord = DB::table('order_request')
+                ->where('orderType', 'chat')
+                ->where('chatId', $req->chatId)
+                ->first();
+
+            if ($alreadyBilledRecord) {
+                $totalMin = $alreadyBilledRecord->totalMin;
+                $deduction = $alreadyBilledRecord->totalPayable;
+                // No need to recalculate or update wallets
+                
+                DB::Table('chatrequest')
+                    ->where('id', '=', $req->chatId)
+                    ->update([
+                        'chatStatus' => 'Completed',
+                        'updated_at' => Carbon::now(),
+                    ]);
+
+                return response()->json([
+                    'message' => 'User Chat Request End Successfully',
+                    'status' => 200,
+                    'recordList' => $deduction,
+                ], 200);
+            }
+            
+            $totalMin = max($totalMin - 1, 0); // Fallback for sessions not billed upfront
+
             $astrologerCommission = 0;
             $deduction = 0;
             $charge = Astrologer::query()
@@ -1177,6 +1330,25 @@ class ChatRequestController extends Controller
             // if (!($sId && count($sId) > 0)) {
             $totalMin = $req->totalMin / 60;
             $totalMin = round($totalMin);
+
+            // Check if already billed upfront
+            $alreadyBilledRecord = DB::table('order_request')
+                ->where('orderType', 'chat')
+                ->where('chatId', $req->chatId)
+                ->first();
+
+            if ($alreadyBilledRecord) {
+                $totalMin = $alreadyBilledRecord->totalMin;
+                $deduction = $alreadyBilledRecord->totalPayable;
+                
+                return response()->json([
+                    'message' => 'User Chat Request End Successfully',
+                    'status' => 200,
+                    'recordList' => $deduction,
+                ], 200);
+            }
+
+            $totalMin = max($totalMin - 1, 0); // Fallback
             $charge = Astrologer::query()
                 ->where('id', '=', $req->astrologerId)
                 ->get();
@@ -1360,7 +1532,7 @@ class ChatRequestController extends Controller
     public function intakeForm(Request $req)
     {
         try {
-            $id = Auth::guard('api')->check() ? Auth::guard('api')->user()->id : $req->userId;
+            $id = $req->userId ?: (Auth::guard('api')->check() ? Auth::guard('api')->user()->id : null);
 
             $data = $req->only('name', 'phoneNumber');
             $validator = Validator::make($data, [
@@ -1422,9 +1594,7 @@ class ChatRequestController extends Controller
             if (!Auth::guard('api')->user()) {
                 return response()->json(['error' => 'Unauthorized', 'status' => 401], 401);
             } else {
-                $id = Auth::guard('api')->user()->id;
-            }
-            $id = $req->userId ? $req->userId : $id;
+            $id = $req->userId ?: (Auth::guard('api')->check() ? Auth::guard('api')->user()->id : null);
             $intakeData = DB::table('intakeform')
                 ->where('userId', '=', $id)
                 ->get();
@@ -1439,6 +1609,7 @@ class ChatRequestController extends Controller
                 'recordList' => $intakeData,
                 'default_time' => $default_time
             ], 200);
+            }
         } catch (\Exception $e) {
             return response()->json([
                 'message' => $e->getMessage(),

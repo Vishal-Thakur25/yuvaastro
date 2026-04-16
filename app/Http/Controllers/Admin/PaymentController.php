@@ -33,33 +33,58 @@ use App\Models\UserModel\AstromallProduct;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\Http;
+use App\Models\PujaOrder;
+use App\Models\GroupPuja;
+use App\Models\Puja;
+use App\Models\Pujapackage;
 
 class PaymentController extends Controller
 {
 
    public function payment(Request $req)
    {
-      $user = Payment::where('payment.id',$req->payid)
-      ->join('users','users.id','payment.userId')
-      ->select('payment.*','payment.amount as rechargeAmount', 'users.id as userId','users.name','users.email','users.contactNo', 'users.countryCode')
-      ->orderBy('payment.id','DESC')
-      ->where('payment.paymentStatus','pending')
-      ->first();
+      $payment = Payment::where('payment.id', $req->payid)
+         ->where('payment.paymentStatus', 'pending')
+         ->first();
 
-      // dd($user->countryCode == "+91" ? $user->rechargeAmount : $user->rechargeAmount/$user->inr_usd_conversion_rate);
-      // Session::put('payid',$req->payid);
-      // Using the Session facade to set a session variable
-      $session = new Session();
-      $session->set('pay_id',$req->payid);
-
-
-      if($user){
-
-         return view('payment.payment',compact('user'));
-      }else{
+      if (!$payment) {
          dd("Invalid Payment Id");
       }
 
+      $user = null;
+      if ($payment->userId) {
+         $user = Payment::where('payment.id', $req->payid)
+            ->join('users', 'users.id', 'payment.userId')
+            ->select('payment.*', 'payment.amount as rechargeAmount', 'users.id as userId', 'users.name', 'users.email', 'users.contactNo', 'users.countryCode')
+            ->first();
+      } else {
+         // Guest user - likely a donation
+         $orderInfo = $payment->payment_order_info;
+         if (is_string($orderInfo)) {
+            $orderInfo = json_decode($orderInfo, true);
+         }
+
+         if (isset($orderInfo['donation_id'])) {
+            $donation = \App\Models\Donation::find($orderInfo['donation_id']);
+            if ($donation) {
+               $payment->rechargeAmount = $payment->amount;
+               $payment->userId = null;
+               $payment->name = $donation->guest_name;
+               $payment->email = $donation->guest_email;
+               $payment->contactNo = $donation->guest_mobile;
+               $payment->countryCode = "+91"; // Default for guest or handle differently if needed
+               $user = $payment;
+            }
+         }
+      }
+
+      if ($user) {
+         $session = new Session();
+         $session->set('pay_id', $req->payid);
+         return view('payment.payment', compact('user'));
+      } else {
+         dd("Invalid Payment Id or User/Order Record Missing");
+      }
    }
 
    public function paymentprocess()
@@ -86,8 +111,7 @@ class PaymentController extends Controller
 
          [$requestData['udf5'],$pay_id] = explode('`',$requestData['udf5']);
          // dd($payUmoneyResponseData);
-        $session = new Session();
-        $session->set('pay_id',$pay_id);
+         session(['pay_id' => $pay_id]);
 
          if ($payUmoneyResponseData['status'] == 'success') {
             $paymentResponseData = [
@@ -111,113 +135,146 @@ class PaymentController extends Controller
       // Get Request Data when payment success or failed
       // $requestData = $_REQUEST;
       // $payload = @file_get_contents('php://input');
-      if (isset($requestData['paymentOption']) && $requestData['paymentOption'] == 'phonepe') {
-         // dd($requestData,$_POST);
-         $session = new Session();
-         $session->set('pay_id', $requestData['pay_id']);
-         $session->set('token', $requestData['logtoken']);
+         if (isset($requestData['paymentOption'])) {
+             if ($requestData['paymentOption'] == 'phonepe') {
+                 // Get PhonePe credentials from database
+                 $phonepeMerchantId = DB::table('systemflag')
+                     ->where('name', 'phonepeMerchantId')
+                     ->select('value')
+                     ->first();
 
-         // Get PhonePe credentials from database
-         $phonepeMerchantId = DB::table('systemflag')
-             ->where('name', 'phonepeMerchantId')
-             ->select('value')
-             ->first();
+                 $phonepeClientId = DB::table('systemflag')
+                     ->where('name', 'phonepeMerchantUserId')
+                     ->select('value')
+                     ->first();
 
-         $phonepeClientId = DB::table('systemflag')
-             ->where('name', 'phonepeMerchantUserId')
-             ->select('value')
-             ->first();
+                 $phonepeClientSecret = DB::table('systemflag')
+                     ->where('name', 'phonepeSaltKey')
+                     ->select('value')
+                     ->first();
 
-         $phonepeClientSecret = DB::table('systemflag')
-             ->where('name', 'phonepeSaltKey')
-             ->select('value')
-             ->first();
+                 $clientId = $phonepeClientId->value ?? '';
+                 $clientSecret = $phonepeClientSecret->value ?? '';
+                 $merchantId = $phonepeMerchantId->value ?? '';
 
-            $clientId = $phonepeClientId->value; // Your client ID
-         $clientSecret = $phonepeClientSecret->value;
-         $merchantId = $phonepeMerchantId->value;
+                 // Get gateway configuration for test mode check
+                 $configItem = $configData['payments']['gateway_configuration']['phonepe'] ?? [];
+                 $isTestMode = $configItem['testMode'] ?? true;
 
-         // Step 1: Get Access Token
-         $authUrl = "https://api.phonepe.com/apis/identity-manager/v1/oauth/token"; // Sandbox: https://api-preprod.phonepe.com/apis/pg-sandbox/v1/oauth/token
+                 // Step 1: Get Access Token
+                 $authUrl = $isTestMode 
+                     ? "https://api-preprod.phonepe.com/apis/identity-manager/v1/oauth/token" 
+                     : "https://api.phonepe.com/apis/identity-manager/v1/oauth/token";
 
-         $authResponse = Http::asForm()->withHeaders([
-             'Accept' => 'application/json'
-         ])->post($authUrl, [
-             'client_id' => $clientId,
-             'client_secret' => $clientSecret,
-             'grant_type' => 'client_credentials',
-             'client_version' => '1'
-         ]);
+                 $authResponse = Http::asForm()->withHeaders([
+                     'Accept' => 'application/json'
+                 ])->post($authUrl, [
+                     'client_id' => $clientId,
+                     'client_secret' => $clientSecret,
+                     'grant_type' => 'client_credentials',
+                     'client_version' => '1'
+                 ]);
 
-         if (!$authResponse->successful()) {
-             $errorResponse = $authResponse->json();
-             error_log("PhonePe Auth Error: " . json_encode($errorResponse));
-             echo "Failed to authenticate with PhonePe. Error: " . ($errorResponse['message'] ?? 'Unknown error');
-             return;
-         }
+                 if (!$authResponse->successful()) {
+                     $errorResponse = $authResponse->json();
+                     error_log("PhonePe Auth Error: " . json_encode($errorResponse));
+                     echo "Failed to authenticate with PhonePe. Error: " . ($errorResponse['message'] ?? 'Unknown error');
+                     return;
+                 }
 
-         $authData = $authResponse->json();
-         $accessToken = $authData['access_token'] ?? null;
+                 $authData = $authResponse->json();
+                 $accessToken = $authData['access_token'] ?? null;
 
-         if (!$accessToken) {
-             echo "Failed to get access token from PhonePe";
-             return;
-         }
+                 if (!$accessToken) {
+                     echo "Failed to get access token from PhonePe";
+                     return;
+                 }
 
-         // Step 2: Check Payment Status using V2 Checkout API
-         $orderId = $session->get('phonepe_merchant_order_id');
+                 // Step 2: Check Payment Status using V2 Checkout API
+                 $orderId = session('phonepe_merchant_order_id');
 
+                 if (!$orderId) {
+                     echo "No transaction ID provided";
+                     return;
+                 }
 
-         if (!$orderId) {
-             echo "No transaction ID provided";
-             return;
-         }
+                 // PhonePe V2 Status Check URL
+                 $phonePeStatusUrl = $isTestMode 
+                     ? "https://api-preprod.phonepe.com/apis/pg-sandbox/checkout/v2/order/{$orderId}/status"
+                     : "https://api.phonepe.com/apis/pg/checkout/v2/order/{$orderId}/status";
+          
+                 $statusResponse = Http::withHeaders([
+                     'Authorization' => 'O-Bearer ' . $accessToken,
+                     'Accept' => 'application/json'
+                 ])->get($phonePeStatusUrl);
 
-         // PhonePe V2 Status Check URL
-         $phonePeStatusUrl = "https://api.phonepe.com/apis/pg/checkout/v2/order/{$orderId}/status";
-         // Sandbox: https://api-preprod.phonepe.com/apis/pg-sandbox/checkout/v2/order/{$orderId}/status?details=false
+                 if ($statusResponse->successful()) {
+                     $api_response = $statusResponse->json();
 
-         $statusResponse = Http::withHeaders([
-             'Content-Type' => 'application/json',
-             'Accept' => 'application/json',
-             'Authorization' => 'O-Bearer ' . $accessToken
-         ])->get($phonePeStatusUrl);
-    //   dd($statusResponse->json());
-         if ($statusResponse->successful()) {
-             $api_response = $statusResponse->json();
+                     if (isset($api_response['state']) && $api_response['state'] == 'COMPLETED') {
+                         $paymentResponseData = [
+                             'status' => true,
+                             'data' => $this->preparePaymentData(
+                                 $api_response['orderId'] ?? $orderId,
+                                 ($api_response['amount'] ?? 0) / 100,
+                                 $api_response['paymentDetails'][0]['transactionId'] ?? $orderId,
+                                 'phonepe'
+                             )
+                         ];
+                         return redirect()->to($this->payment_Response($paymentResponseData));
+                     } else {
+                         $paymentResponseData = [
+                             'status'   => false,
+                             'rawData'   => $requestData,
+                             'data'     => $this->preparePaymentData($api_response['orderId'] ?? $orderId, ($api_response['amount'] ?? 0) / 100, $api_response['paymentDetails'][0]['transactionId'] ?? $orderId, 'phonepe')
+                         ];
+                         return redirect()->to($this->payment_Response($paymentResponseData));
+                     }
+                 } else {
+                     echo "Failed to check payment status. Status: " . $statusResponse->status();
+                     return;
+                 }
+             } elseif ($requestData['paymentOption'] == 'zwitch') {
+                 // Handle Zwitch response
+                 $zwitchStatus = $requestData['status'] ?? 'failed';
+                 $paymentId = $requestData['payment_id'] ?? null;
+                 $orderId = $requestData['order_id'] ?? 'N/A';
+                 $amount = $requestData['amount'] ?? 0;
 
-             // Check payment status - response structure may vary in V2
-             if (isset($api_response['state']) && $api_response['state'] == 'COMPLETED') {
+                 if ($zwitchStatus == 'success' && $paymentId) {
+                     // Verify payment on server side
+                     $zwitchService = new \App\Service\ZwitchService();
+                     $verifyResponse = $zwitchService->verifyZwitchPayment($paymentId);
 
-                //  dd($api_response);
-                 $paymentResponseData = [
-                     'status' => true,
-                     'data' => $this->preparePaymentData(
-                         $api_response['orderId'] ?? $orderId,
-                         ($api_response['amount'] ?? 0) / 100,
-                         $api_response['paymentDetails'][0]['transactionId'] ?? $orderId,
-                         'phonepe'
-                     )
-                 ];
-
+                     if ($verifyResponse['status'] == 'success') {
+                         $paymentResponseData = [
+                             'status' => true,
+                             'data' => $this->preparePaymentData(
+                                 $orderId,
+                                 $amount,
+                                 $paymentId,
+                                 'zwitch'
+                             )
+                         ];
+                     } else {
+                         // Verification failed
+                         $paymentResponseData = [
+                             'status' => false,
+                             'rawData' => $requestData,
+                             'data' => $this->preparePaymentData($orderId, $amount, $paymentId, 'zwitch')
+                         ];
+                     }
+                 } else {
+                     // Status not success
+                     $paymentResponseData = [
+                         'status' => false,
+                         'rawData' => $requestData,
+                         'data' => $this->preparePaymentData($orderId, $amount, $paymentId ?? 'N/A', 'zwitch')
+                     ];
+                 }
                  return redirect()->to($this->payment_Response($paymentResponseData));
-             } else {
-                 // Handle pending/failed transactions
-                 $status = $api_response['state'] ?? 'UNKNOWN';
-
-                 $paymentResponseData = [
-                  'status'   => false,
-                  'rawData'   => $requestData,
-                  'data'     => $this->preparePaymentData( $api_response['orderId'], $api_response['amount'], $api_response['paymentDetails'][0]['transactionId'], 'phonepe')
-                  ];
-               return redirect()->to($this->payment_Response($paymentResponseData));
              }
-         } else {
-             $errorMsg = $statusResponse->body();
-             error_log("PhonePe Status Check Error: " . $errorMsg);
-             echo "Failed to check payment status. Status: " . $statusResponse->status();
          }
-     }
 
 
 
@@ -567,8 +624,7 @@ class PaymentController extends Controller
 
          [$requestData['udf5'],$pay_id] = explode('`',$requestData['udf5']);
 
-        $session = new Session();
-        $session->set('pay_id',$pay_id);
+        session(['pay_id' => $pay_id]);
 
          if ($payUmoneyResponseData['status'] == 'success') {
             $paymentResponseData = [
@@ -757,34 +813,37 @@ class PaymentController extends Controller
      if ($paymentResponseData['status'] === true) {
          // Show payment success page or do whatever you want, like send email, notify to user etc
 
-      if(empty($pay_id) || $pay_id === 'undefined'){
-         $payment = Payment::where('payment.orderId',$paymentResponseData['data']['order_id'])
-         ->join('users','users.id','payment.userId')
-         ->select('payment.*','users.id as userId','users.name','users.email','users.contactNo')
-         ->where('payment.paymentStatus','pending')
-         ->first();
-      }else{
-         $payment = Payment::where('payment.id',$pay_id)
-         ->join('users','users.id','payment.userId')
-         ->select('payment.*','users.id as userId','users.name','users.email','users.contactNo')
-         ->where('payment.paymentStatus','pending')
-         ->first();
+      if (empty($pay_id) || $pay_id === 'undefined') {
+         $payment = Payment::where('payment.orderId', $paymentResponseData['data']['order_id'])
+            ->leftJoin('users', 'users.id', 'payment.userId')
+            ->select('payment.*', 'users.id as userId', 'users.name', 'users.email', 'users.contactNo')
+            ->where('payment.paymentStatus', 'pending')
+            ->first();
+      } else {
+         $payment = Payment::where('payment.id', $pay_id)
+            ->leftJoin('users', 'users.id', 'payment.userId')
+            ->select('payment.*', 'users.id as userId', 'users.name', 'users.email', 'users.contactNo')
+            ->where('payment.paymentStatus', 'pending')
+            ->first();
       }
 
       if (!$payment) {
-          return redirect()->route('front.home')->with('error', 'Payment record not found.');
+         return redirect()->route('front.home')->with('error', 'Payment record not found.');
       }
 
-        $user_country = User::where('id',$payment->userId)->where('countryCode','+91')->first();
-       $inr_usd_conv_rate = DB::table('systemflag')->where('name','UsdtoInr')->select('value')->first();
+      if ($payment->userId) {
+         $user_country = User::where('id', $payment->userId)->where('countryCode', '+91')->first();
+         $user = \App\Models\User::find($payment->userId);
 
-       $user = \App\Models\User::find($payment->userId);
-
-        // Log the user in and set the token for authcheck()
-        $logtoken = \Tymon\JWTAuth\Facades\JWTAuth::fromUser($user);
-        $session = new Session();
-        $session->set('token', $logtoken);
-        $session->remove('phonepe_merchant_order_id');
+         if ($user) {
+            // Log the user in and set the token for authcheck()
+            $logtoken = \Tymon\JWTAuth\Facades\JWTAuth::fromUser($user);
+             session(['token' => $logtoken]);
+          }
+       }
+       
+       session()->forget('phonepe_merchant_order_id');
+      $inr_usd_conv_rate = DB::table('systemflag')->where('name', 'UsdtoInr')->select('value')->first();
 
        if ($payment) {
           $payment->update([
@@ -842,11 +901,10 @@ class PaymentController extends Controller
               }
           }
 
-          $session = new Session();
-          $session->remove('pay_id');
-          $session->remove('phonepe_merchant_order_id');
-       }
-         return getAppUrl('payment-success');
+           session()->forget('pay_id');
+           session()->forget('phonepe_merchant_order_id');
+        }
+          return getAppUrl('payment-success');
 
      } elseif ($paymentResponseData['status'] === 'pending') {
          // Show payment pending page or do whatever you want, like send email, notify to user etc
@@ -893,8 +951,7 @@ public function preparePaymentData($orderId, $amount, $txnId, $paymentGateway,$p
 
     if($pay_id==0)
     {
-         $session = new Session();
-         $pay_id = $session->get('pay_id');
+         $pay_id = session('pay_id');
     }
 
    return [
@@ -956,17 +1013,20 @@ public function preparePaymentData($orderId, $amount, $txnId, $paymentGateway,$p
          }
 
          $pendingAstromallOrder = $this->completePendingAstromallCheckoutFromSession();
+         $pendingPujaOrder = $this->completePendingPujaCheckoutFromSession();
          
          $lastPayment = Payment::where('userId', $user['id'])->latest()->first();
          if ($lastPayment && $lastPayment->payment_for == 'donation') {
              $redirectUrl = route('front.myDonations');
+         } elseif ($pendingPujaOrder['success']) {
+             $redirectUrl = route('front.getMypujalist');
          } else {
              $redirectUrl = $pendingAstromallOrder['success']
                 ? route('front.myOrders')
                 : (astroauthcheck() ? route('front.getAstrologerWallet') : route('front.getMyWallet'));
          }
 
-         return view('payment.payment-success', compact('payment', 'paymentcall', 'redirectUrl', 'pendingAstromallOrder'));
+         return view('payment.payment-success', compact('payment', 'paymentcall', 'redirectUrl', 'pendingAstromallOrder', 'pendingPujaOrder'));
    }
 
    private function completePendingAstromallCheckoutFromSession(): array
@@ -1095,6 +1155,98 @@ public function preparePaymentData($orderId, $amount, $txnId, $paymentGateway,$p
          });
 
          session()->forget('pending_astromall_checkout');
+
+         return [
+            'success' => true,
+            'orderId' => $result->id,
+         ];
+      } catch (\Throwable $e) {
+         return [
+            'success' => false,
+            'message' => $e->getMessage(),
+         ];
+      }
+   }
+
+   private function completePendingPujaCheckoutFromSession(): array
+   {
+      $pendingCheckout = session('pujaOrderRequest');
+
+      if (!$pendingCheckout || !authcheck()) {
+         return ['success' => false];
+      }
+
+      try {
+         $result = DB::transaction(function () use ($pendingCheckout) {
+            $user = authcheck();
+            $id = $user['id'];
+
+            $inr_usd_conv_rate = DB::table('systemflag')->where('name', 'UsdtoInr')->select('value')->first();
+            $conversion_rate = $inr_usd_conv_rate ? $inr_usd_conv_rate->value : 1;
+            $gstPercentage = DB::table('systemflag')->where('name', 'Gst')->value('value') ?? 0;
+
+            $totalPayable = $pendingCheckout['totalPayable'];
+            $payableAmount = $pendingCheckout['payableAmount'] ?? ($totalPayable / (1 + ($gstPercentage / 100)));
+            $gstAmount = $pendingCheckout['gstAmount'] ?? ($totalPayable - $payableAmount);
+
+            $wallet = DB::table('user_wallets')->where('userId', $id)->first();
+            if (!$wallet || (float) $wallet->amount < $totalPayable) {
+                throw new Exception('Wallet balance is still insufficient after payment.');
+            }
+
+            $order = PlacePujaOrder($pendingCheckout, $id);
+
+            if ($order) {
+               // Deduct from wallet
+               DB::table('user_wallets')
+                  ->where('id', $wallet->id)
+                  ->update([
+                     'amount' => (float) $wallet->amount - $totalPayable,
+                  ]);
+
+               $orderRequest = array(
+                  'userId' => $id,
+                  'orderType' => 'puja',
+                  'puja_id' => $pendingCheckout['pujaId'] ?? 0,
+                  'group_puja_id' => $pendingCheckout['group_puja_id'] ?? null,
+                  'package_id' => $pendingCheckout['packageId'] ?? null,
+                  'orderAddressId' => $pendingCheckout['orderAddressId'] ?? null,
+                  'payableAmount' => $payableAmount,
+                  'gstPercent' => $gstPercentage,
+                  'totalPayable' => $totalPayable,
+                  'orderStatus' => 'Complete',
+                  'inr_usd_conversion_rate' => $conversion_rate,
+                  'created_at' => Carbon::now(),
+                  'updated_at' => Carbon::now(),
+               );
+
+               if (isset($pendingCheckout['coupon_code'])) {
+                  $orderRequest['coupon_code'] = $pendingCheckout['coupon_code'];
+                  $orderRequest['coupon_discount_amount'] = $pendingCheckout['coupon_discount_amount'] ?? 0;
+                  $orderRequest['coupon_astrologer_id'] = $pendingCheckout['coupon_astrologer_id'] ?? null;
+               }
+
+               DB::Table('order_request')->insert($orderRequest);
+               $Orderid = DB::getPdo()->lastInsertId();
+
+               $transactionData = [
+                  'userId' => $id,
+                  'orderId' => $Orderid,
+                  'amount' => $totalPayable,
+                  'isCredit' => false,
+                  'transactionType' => 'pujaOrder',
+                  'created_at' => Carbon::now(),
+                  'updated_at' => Carbon::now(),
+                  'inr_usd_conversion_rate' => $conversion_rate,
+               ];
+               DB::table('wallettransaction')->insert($transactionData);
+
+               return $order;
+            }
+            throw new Exception('Failed to place puja order');
+         });
+
+         session()->forget('pujaOrderRequest');
 
          return [
             'success' => true,

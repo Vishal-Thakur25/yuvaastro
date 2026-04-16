@@ -21,6 +21,7 @@ use App\Models\UserModel\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Carbon\Carbon;
+use App\Models\PujaChadhava;
 use Illuminate\Support\Facades\Http;
 use Session;
 use Symfony\Component\HttpFoundation\Session\Session as HttpSession;
@@ -297,6 +298,24 @@ class PujaController extends Controller
             $payableAmount = $user_country ? $payableAmount : convertusdtoinr($payableAmount, $conversion_rate);
         }
 
+        // Calculate Chadhava Prices
+        $selectedChadhavas = [];
+        $chadhavaTotal = 0;
+        if ($req->has('chadhava_ids')) {
+            $chadhavas = PujaChadhava::whereIn('id', $req->chadhava_ids)->get();
+            foreach ($chadhavas as $ch) {
+                $p = $ch->chadhava_price;
+                $p = $user_country ? $p : convertusdtoinr($p, $conversion_rate);
+                $chadhavaTotal += $p;
+                $selectedChadhavas[] = [
+                    'id' => $ch->id,
+                    'name' => $ch->chadhava_name,
+                    'price' => $p,
+                ];
+            }
+        }
+        $payableAmount += $chadhavaTotal;
+
         // Apply Coupon Discount if exists
         $couponDiscount = 0;
         $couponAstrologerId = null;
@@ -316,7 +335,8 @@ class PujaController extends Controller
         $req->merge([
             'payableAmount' => $payableAmount,
             'totalPayable' => $totalPayable,
-            'gstAmount' => $gstAmount
+            'gstAmount' => $gstAmount,
+            'selected_chadhava' => $selectedChadhavas
         ]);
 
         $totalwalletchekpayable = $totalPayable;
@@ -350,6 +370,7 @@ class PujaController extends Controller
                     'userId' => $id,
                     'orderType' => 'puja',
                     'puja_id' => $req->pujaId,
+                    'group_puja_id' => $req->group_puja_id,
                     'package_id' => $req->packageId,
                     'orderAddressId' => $req->orderAddressId,
                     'payableAmount' => $payableAmount,
@@ -688,6 +709,150 @@ class PujaController extends Controller
             'puja' => $puja,
         ]);
     }
+    public function bookGroupChadhava(Request $req)
+    {
+        try {
+            $user = authcheck();
+            if (!$user) {
+                return response()->json([
+                    'status' => 401,
+                    'message' => 'Your session has expired. Please login again.',
+                    'redirect' => route('front.home')
+                ], 401);
+            }
+
+            $id = $user['id'];
+            $groupPujaId = $req->group_puja_id;
+            $groupPuja = GroupPuja::findOrFail($groupPujaId);
+
+            $user_country = User::where('id', $id)
+                ->where(function ($q) {
+                    $q->where('countryCode', '+91')->orWhere('countryCode', '91');
+                })->first();
+
+            $inr_usd_conv_rate = DB::table('systemflag')->where('name', 'UsdtoInr')->select('value')->first();
+            $conversion_rate = $inr_usd_conv_rate ? $inr_usd_conv_rate->value : 1;
+            $gstPercentage = DB::table('systemflag')->where('name', 'Gst')->value('value') ?? 0;
+
+            // Calculate Chadhava Prices
+            $selectedChadhavas = [];
+            $chadhavaTotal = 0;
+            if ($req->has('chadhava_ids')) {
+                $chadhavas = PujaChadhava::whereIn('id', $req->chadhava_ids)->get();
+                foreach ($chadhavas as $ch) {
+                    $p = $ch->chadhava_price;
+                    $p = $user_country ? $p : convertusdtoinr($p, $conversion_rate);
+                    $chadhavaTotal += $p;
+                    $selectedChadhavas[] = [
+                        'id' => $ch->id,
+                        'name' => $ch->chadhava_name,
+                        'price' => $p,
+                    ];
+                }
+            }
+
+            if ($chadhavaTotal <= 0) {
+                return response()->json(['status' => 400, 'message' => 'Please select at least one offering.'], 400);
+            }
+
+            $gstAmount = round($chadhavaTotal * ($gstPercentage / 100), 2);
+            $totalPayable = $chadhavaTotal + $gstAmount;
+
+            $req->merge([
+                'payableAmount' => $chadhavaTotal,
+                'totalPayable' => $totalPayable,
+                'gstAmount' => $gstAmount,
+                'selected_chadhava' => $selectedChadhavas,
+                'pujaId' => 0, // No specific individual puja
+                'group_puja_id' => $groupPujaId,
+                'astrologer_id' => 0, // No specific astrologer
+                'orderAddressId' => null, // Independent chadhava might not need address, but helper expects it
+                'payment_method' => $req->payment_method ?? 'wallet'
+            ]);
+
+            $wallet = DB::table('user_wallets')->where('userId', '=', $id)->first();
+
+            if ($wallet && $wallet->amount >= $totalPayable) {
+                $orderData = array_merge($req->all(), [
+                    'payment_type' => 'wallet',
+                ]);
+
+                $order = PlacePujaOrder($orderData, $id);
+
+                if ($order) {
+                    DB::table('user_wallets')->where('id', $wallet->id)->decrement('amount', $totalPayable);
+
+                    $orderRequest = array(
+                        'userId' => $id,
+                        'orderType' => 'puja',
+                        'puja_id' => 0,
+                        'group_puja_id' => $groupPujaId,
+                        'payableAmount' => $chadhavaTotal,
+                        'gstPercent' => $gstPercentage,
+                        'totalPayable' => $totalPayable,
+                        'orderStatus' => 'Complete',
+                        'inr_usd_conversion_rate' => $conversion_rate,
+                        'created_at' => Carbon::now(),
+                        'updated_at' => Carbon::now(),
+                    );
+                    DB::Table('order_request')->insert($orderRequest);
+                    $Orderid = DB::getPdo()->lastInsertId();
+
+                    $transactionData = [
+                        'userId' => $id,
+                        'orderId' => $Orderid,
+                        'amount' => $totalPayable,
+                        'isCredit' => false,
+                        'transactionType' => 'pujaOrder',
+                        'created_at' => Carbon::now(),
+                        'updated_at' => Carbon::now(),
+                        'inr_usd_conversion_rate' => $conversion_rate,
+                    ];
+                    DB::table('wallettransaction')->insert($transactionData);
+
+                    return response()->json([
+                        'message' => 'Offering Booked sucessfully!',
+                        'recordList' => $order,
+                        'status' => 200,
+                        'redirect' => route('front.getMypujalist'),
+                    ], 200);
+                }
+
+                return response()->json([
+                    'error' => false,
+                    'message' => 'Order Failed!',
+                    'status' => 500,
+                ], 500);
+            }
+
+            // Online Payment Flow
+            $payment = Payment::create([
+                'amount' => $totalPayable,
+                'cashback_amount' => 0,
+                'userId' => $id,
+                'paymentStatus' => 'pending',
+                'payment_for' => 'puja',
+                'createdBy' => $id,
+                'modifiedBy' => $id,
+            ]);
+
+            $HttpSession = new HttpSession();
+            $HttpSession->set('pujaOrderRequest', ['payment_type' => 'online', ...$req->all()]);
+
+            return response()->json([
+                'message' => 'Redirecting to payment...',
+                'redirect' => url('/') . "/payment?payid={$payment->id}",
+                'status' => 200,
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => 500,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
     public function validateCoupon(Request $request)
     {
         $couponCode = $request->coupon_code;

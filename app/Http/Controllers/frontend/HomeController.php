@@ -115,8 +115,13 @@ class HomeController extends Controller
           $astrologerQuery->where('name', 'LIKE', "%{$s}%");
       }
 
-      // Apply sorting by chatStatus, callStatus, boost status, and random order
+      // Apply sorting by pinned, chatStatus, callStatus, boost status, and random order
       $astrologerQuery->orderByRaw('
+          CASE
+              WHEN astrologers.is_pinned = 1 THEN 1
+              ELSE 2
+          END
+      ')->orderByRaw('
           CASE
               WHEN astrologers.chatStatus = "online" OR astrologers.callStatus = "online" THEN 1
               ELSE 2
@@ -155,7 +160,10 @@ class HomeController extends Controller
         $astrologer = $astr;
 
 
-        $astromallProduct= AstromallProduct::orderBy('id', 'DESC')->get();
+        $astromallProduct= AstromallProduct::where(function($q) {
+            $q->where('isDelete', '=', false)
+              ->orWhereNull('isDelete');
+        })->orderBy('id', 'DESC')->get();
         $getsystemflag = SystemFlag::all();
         $currency = $getsystemflag->where('name', 'currencySymbol')->first();
         $freekundali = $getsystemflag->where('name', 'FreeKundali')->first();
@@ -402,8 +410,14 @@ class HomeController extends Controller
         } elseif ($sortBy === 'priceLowToHigh') {
             $astrologerQuery->orderBy('astrologers.charge', 'ASC');
         } else {
-            // Default random + boosted + online + rating order
+            // Default pinned + boosted + online + rating order
             $astrologerQuery->orderByRaw('
+                CASE
+                    WHEN astrologers.is_pinned = 1 THEN 1
+                    ELSE 2
+                END
+            ')
+            ->orderByRaw('
                 CASE
                     WHEN abp.astrologer_id IS NOT NULL THEN 1
                     ELSE 2
@@ -768,6 +782,9 @@ public function show($id)
             'maritalStatus' => 'nullable|string|max:50',
             'occupation' => 'nullable|string|max:100',
             'topicOfConcern' => 'nullable|string|max:255',
+            'latitude' => 'nullable|string|max:50',
+            'longitude' => 'nullable|string|max:50',
+            'timezone' => 'nullable|string|max:50',
         ]);
 
         $existing = Intakeform::where('userId', $userId)->first();

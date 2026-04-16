@@ -53,25 +53,30 @@ class PayUmoneyService
                 $payUTxnUrl = '	https://secure.payu.in/_payment';
             }
 
-            $hash = hash('sha512', $merchantKey . '|' . $this->configItem['txnId'] . '|' . $request['amounts'][$this->configItem['currency']] . '|' . $request['item_name'] . '|' . $request['payer_name'] . '|' . $request['payer_email'] .'|||||' . 'BOLT_KIT_PHP7`'.$pay_id . '||||||' . $merchantSalt);
+            $txnid = $request['order_id'];
+            $amount = $request['amounts'][$this->configItem['currency']];
+            $productInfo = $request['item_name'];
+            $firstname = $request['payer_name'];
+            $email = $request['payer_email'];
+            $udf5 = 'BOLT_KIT_PHP7`'.$pay_id;
+
+            $hash = hash('sha512', $merchantKey . '|' . $txnid . '|' . $amount . '|' . $productInfo . '|' . $firstname . '|' . $email . '|||||' . $udf5 . '||||||' . $merchantSalt);
 
             return [
                 'status'        => true,
                 'key'           => $merchantKey,
-                'txnid'         => $this->configItem['txnId'],
+                'txnid'         => $txnid,
                 'hash'          => $hash,
-                'amount'        => $request['amounts'][$this->configItem['currency']],
-                'firstname'     => $request['payer_name'],
-                'email'         => $request['payer_email'],
+                'amount'        => $amount,
+                'firstname'     => $firstname,
+                'email'         => $email,
                 'phone'         => $request['payer_mobile'],
-                'productinfo'   => $request['item_name'],
-                'udf5'          => 'BOLT_KIT_PHP7`'.$pay_id,
+                'productinfo'   => $productInfo,
+                'udf5'          => $udf5,
                 'surl'          => getAppUrl($this->configItem['callbackUrl']) . '?paymentOption=payumoney&order_id=' . $request['order_id'],
-                'furl'          => getAppUrl($this->configItem['callbackUrl']),
+                'furl'          => getAppUrl($this->configItem['callbackUrl']) . '?paymentOption=payumoney&order_id=' . $request['order_id'] . '&status=failed',
                 'mode'          => 'dropout',
                 'payUTxnUrl'     => $payUTxnUrl,
-
-
             ];
         }
 

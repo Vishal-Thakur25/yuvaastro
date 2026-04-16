@@ -21,8 +21,13 @@ class CallController extends Controller
 
             $callrequest=DB::table('callrequest')->where('id',$request->callId)->first();
 
-            if($callrequest->callStatus=='Completed' || $callrequest->callStatus=='Pending')
+            if(!$callrequest || $callrequest->callStatus=='Completed' || $callrequest->callStatus=='Pending')
                 return redirect()->route('front.astrologerindex');
+
+            // Add fallback for channelName if missing
+            if (empty($callrequest->channelName)) {
+                $callrequest->channelName = 'AstroWayGuru' . $callrequest->id;
+            }
 
             $session = new Session();
             $token = $session->get('astrotoken');

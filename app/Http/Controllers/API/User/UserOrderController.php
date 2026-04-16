@@ -99,6 +99,7 @@ class UserOrderController extends Controller
                 'userId' => $id,
                 'productCategoryId' => $req->productCategoryId,
                 'productId' => $req->productId,
+                'quantity' => $req->quantity,
                 'orderAddressId' => $req->orderAddressId,
                 'pro_recommend_id'=> $pro_reccommend ? $pro_reccommend->id : null,
                 'payableAmount' => $payableAmount,
@@ -172,6 +173,18 @@ class UserOrderController extends Controller
             DB::table('wallettransaction')->insert($transaction);
 
             DB::commit();
+
+            // Shiprocket Integration
+            try {
+                $shiprocketService = new \App\Services\ShiprocketService();
+                $address = DB::table('order_addresses')->where('id', $order->orderAddressId)->first();
+                if ($address) {
+                    $shiprocketService->createOrder($order, $address);
+                }
+            } catch (\Exception $e) {
+                // Log and continue, do not break the order flow
+                \Illuminate\Support\Facades\Log::error('Shiprocket Order Creation Error: ' . $e->getMessage());
+            }
 
             return response()->json([
                 'message' => 'User Order add sucessfully',

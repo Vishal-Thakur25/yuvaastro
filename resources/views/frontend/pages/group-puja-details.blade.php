@@ -435,6 +435,9 @@
                     <a href="{{ route('front.groupPujacheckout', ['slug' => $groupPuja->slug, 'id' => $groupPuja->id]) }}" class="btn-participate">
                         Participate Now
                     </a>
+                    <a href="{{ route('front.groupPujaChadhava', $groupPuja->slug) }}" class="btn btn-outline-secondary py-3" style="border-radius: 16px; font-weight: 700;">
+                        Book Offerings (Chadhava) Separately
+                    </a>
                     <a href="#" class="share-link">
                          Share <i class="fab fa-whatsapp"></i>
                     </a>

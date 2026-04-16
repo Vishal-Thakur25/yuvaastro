@@ -353,73 +353,82 @@ if (isset($_POST) && count($_POST) > 0) {
     $clientId = $phonepeClientId->value;
     $clientSecret = $phonepeClientSecret->value;
 
-    $session = new Session();
-    $redirectUrl = route('payment-response').'?paymentOption=phonepe&logtoken='.($session->get('token')?:null).'&pay_id='.($session->get('pay_id')?:null);
+     // Get PhonePe configuration
+     $phonepeConfig = $gatewayConfiguration['phonepe'] ?? [];
+     $isTestMode = $phonepeConfig['testMode'] ?? true;
 
-    $payment = Payment::where('payment.id', $session->get('pay_id'))
-        ->join('users', 'users.id', 'payment.userId')
-        ->select('payment.*', 'users.id as userId', 'users.name', 'users.email', 'users.contactNo')
-        ->where('payment.paymentStatus', 'pending')
-        ->first();
+     $redirectUrl = route('payment-response').'?paymentOption=phonepe&logtoken='.(session('token')?:null).'&pay_id='.(session('pay_id')?:null);
+ 
+     $payment = Payment::where('payment.id', session('pay_id'))
+         ->join('users', 'users.id', 'payment.userId')
+         ->select('payment.*', 'users.id as userId', 'users.name', 'users.email', 'users.contactNo')
+         ->where('payment.paymentStatus', 'pending')
+         ->first();
+ 
+     // Set transaction details
+     $order_id = uniqid();
+     $mobile = $payment->contactNo ?? '9999999999';
+     $amount = $payment->amount;
+     
+     // Store it in Laravel session for consistency
+     session(['phonepe_merchant_order_id' => $order_id]);
 
-    // Set transaction details
-    $order_id = uniqid();
-    $mobile = $payment->contactNo ?? '9999999999';
-    $amount = $payment->amount;
-    $session->set('phonepe_merchant_order_id', $order_id); // Store it in session
-
-    // Step 1: Get Access Token
-    $authUrl = "https://api.phonepe.com/apis/identity-manager/v1/oauth/token"; // Sandbox: https://api-preprod.phonepe.com/apis/pg-sandbox/v1/oauth/token
+     // Step 1: Get Access Token
+     $authUrl = $isTestMode 
+        ? "https://api-preprod.phonepe.com/apis/identity-manager/v1/oauth/token"
+        : "https://api.phonepe.com/apis/identity-manager/v1/oauth/token";
     
-    $authResponse = Http::asForm()->withHeaders([
-        'Accept' => 'application/json'
-    ])->post($authUrl, [
-        'client_id' => $clientId,
-        'client_secret' => $clientSecret,
-        'grant_type' => 'client_credentials',
-        'client_version' => '1'
-    ]);
+     $authResponse = Http::asForm()->withHeaders([
+         'Accept' => 'application/json'
+     ])->post($authUrl, [
+         'client_id' => $clientId,
+         'client_secret' => $clientSecret,
+         'grant_type' => 'client_credentials',
+         'client_version' => '1'
+     ]);
 
-    if (!$authResponse->successful()) {
-        $errorResponse = $authResponse->json();
-        error_log("PhonePe Auth Error: " . json_encode($errorResponse));
-        echo "Failed to authenticate with PhonePe. Error: " . ($errorResponse['message'] ?? 'Unknown error');
-        return;
-    }
+     if (!$authResponse->successful()) {
+         $errorResponse = $authResponse->json();
+         error_log("PhonePe Auth Error: " . json_encode($errorResponse));
+         echo "Failed to authenticate with PhonePe. Error: " . ($errorResponse['message'] ?? 'Unknown error');
+         return;
+     }
 
-    $authData = $authResponse->json();
-    $accessToken = $authData['access_token'] ?? null;
-    $tokenType = $authData['token_type'] ?? 'Bearer';
+     $authData = $authResponse->json();
+     $accessToken = $authData['access_token'] ?? null;
+     $tokenType = $authData['token_type'] ?? 'Bearer';
 
-    if (!$accessToken) {
-        echo "Failed to get access token from PhonePe";
-        return;
-    }
+     if (!$accessToken) {
+         echo "Failed to get access token from PhonePe";
+         return;
+     }
 
-    // Step 2: Create Payment Request using V2 Checkout API
-    $paymentData = [
-        'merchantOrderId' => $order_id,
-        'amount' => $amount * 100, // Amount in paise
-        'paymentFlow' => [
-            'type' => 'PG_CHECKOUT',
-            'message' => 'Payment for order ' . $order_id,
-            'merchantUrls' => [
-                'redirectUrl' => $redirectUrl
-            ]
-        ],
-        'merchantUserId' => $phonepeMerchantId->value,
-        'mobileNumber' => $mobile,
-        'merchantId' => $merchantId
-    ];
+     // Step 2: Create Payment Request using V2 Checkout API
+     $paymentData = [
+         'merchantOrderId' => $order_id,
+         'amount' => $amount * 100, // Amount in paise
+         'paymentFlow' => [
+             'type' => 'PG_CHECKOUT',
+             'message' => 'Payment for order ' . $order_id,
+             'merchantUrls' => [
+                 'redirectUrl' => $redirectUrl
+             ]
+         ],
+         'merchantUserId' => $phonepeMerchantId->value,
+         'mobileNumber' => $mobile,
+         'merchantId' => $merchantId
+     ];
 
-    // Make the payment request
-    $paymentUrl = "https://api.phonepe.com/apis/pg/checkout/v2/pay"; // Sandbox: https://api-preprod.phonepe.com/apis/pg-sandbox/checkout/v2/pay
+     // Make the payment request
+     $paymentUrl = $isTestMode
+        ? "https://api-preprod.phonepe.com/apis/pg-sandbox/checkout/v2/pay"
+        : "https://api.phonepe.com/apis/pg/checkout/v2/pay";
     
-    $paymentResponse = Http::withHeaders([
-        'Content-Type' => 'application/json',
-        'Accept' => 'application/json',
-        'Authorization' => 'O-Bearer ' . $accessToken // Note the 'O-Bearer' prefix
-    ])->post($paymentUrl, $paymentData);
+     $paymentResponse = Http::withHeaders([
+         'Content-Type' => 'application/json',
+         'Accept' => 'application/json',
+         'Authorization' => 'O-Bearer ' . $accessToken // Note the 'O-Bearer' prefix
+     ])->post($paymentUrl, $paymentData);
 // dd($paymentResponse->json());
     if ($paymentResponse->successful()) {
         $responseData = $paymentResponse->json();

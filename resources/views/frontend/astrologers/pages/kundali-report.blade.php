@@ -75,12 +75,18 @@
 </style>
 @section('content')
 
-@if($KundaliReport['personal']['status']==400 || $KundaliReport['personal']['status']==402)
-<div class="container">
-    <div class="row justify-content-center py-3 mt-5 mb-5">
-        <h3 class=" mt-3">No Kundali Found</h3>
+@if((isset($KundaliReport['status']) && $KundaliReport['status'] == 404) || !isset($KundaliReport['recordList']))
+    <div class="container">
+        <div class="row justify-content-center py-3 mt-5 mb-5">
+            <h3 class=" mt-3">{{ $KundaliReport['message'] ?? 'No Kundali Found' }}</h3>
+        </div>
     </div>
-</div>
+@elseif(isset($KundaliReport['personal']['status']) && ($KundaliReport['personal']['status']==400 || $KundaliReport['personal']['status']==402))
+    <div class="container">
+        <div class="row justify-content-center py-3 mt-5 mb-5">
+            <h3 class=" mt-3">No Kundali Found</h3>
+        </div>
+    </div>
 @else
 <div class="container">
     <div class="row py-3">

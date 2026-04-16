@@ -20,6 +20,7 @@ use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Str;
 use App\Helpers\StorageHelper;
+use App\Models\PujaChadhava;
 
 
 if (!defined('LOGINPATH')) if (!defined('LOGINPATH')) define('LOGINPATH', '/admin/login');
@@ -150,7 +151,7 @@ public function store(Request $request)
         $pujaEndDatetime = $pujaStartDatetime && $request->puja_duration ? $pujaStartDatetime->copy()->addMinutes($request->puja_duration) : null;
 
         if (Auth::guard('web')->check()) {
-            Puja::create([
+            $newPuja = Puja::create([
                 'category_id' => $request->category_id,
                 'sub_category_id' => $request->sub_category_id,
                 'puja_title' => $request->title,
@@ -167,6 +168,30 @@ public function store(Request $request)
                 'created_by' => 'admin',
                 'isAdminApproved' => 'Approved',
             ]);
+
+            // Handle Chadhava
+            if ($request->has('chadhava_name')) {
+                foreach ($request->chadhava_name as $index => $name) {
+                    if ($name) {
+                        $chadhavaImagePath = null;
+                        if ($request->hasFile("chadhava_image.$index")) {
+                            $file = $request->file("chadhava_image.$index");
+                            $imageContent = file_get_contents($file->getRealPath());
+                            $extension = $file->getClientOriginalExtension() ?? 'png';
+                            $imageName = 'chadhava_' . time() . rand() . '.' . $extension;
+                            $chadhavaImagePath = StorageHelper::uploadToActiveStorage($imageContent, $imageName, 'puja_images');
+                        }
+
+                        PujaChadhava::create([
+                            'puja_id' => $newPuja->id,
+                            'chadhava_name' => $name,
+                            'chadhava_price' => $request->chadhava_price[$index] ?? 0,
+                            'chadhava_image' => $chadhavaImagePath,
+                            'isActive' => 1,
+                        ]);
+                    }
+                }
+            }
         } else {
             return redirect(LOGINPATH);
         }
@@ -274,6 +299,53 @@ public function store(Request $request)
                     'puja_duration' => $request->puja_duration ?? $puja->puja_duration,
                     'puja_end_datetime' => $pujaEndDatetime,
                 ]);
+
+                // Handle Chadhava Update/Create/Delete
+                $chadhavaIds = $request->input('chadhava_id', []);
+                
+                // Get current chadhavas to identify deletions
+                $existingChadhavas = PujaChadhava::where('puja_id', $puja->id)->get();
+                $existingIds = $existingChadhavas->pluck('id')->toArray();
+                
+                // Track IDs processed to find deleted ones
+                $processedIds = [];
+
+                if ($request->has('chadhava_name')) {
+                    foreach ($request->chadhava_name as $index => $name) {
+                        if ($name) {
+                            $cId = $chadhavaIds[$index] ?? null;
+                            
+                            $chadhavaData = [
+                                'puja_id' => $puja->id,
+                                'chadhava_name' => $name,
+                                'chadhava_price' => $request->chadhava_price[$index] ?? 0,
+                                'isActive' => 1,
+                            ];
+
+                            if ($request->hasFile("chadhava_image.$index")) {
+                                $file = $request->file("chadhava_image.$index");
+                                $imageContent = file_get_contents($file->getRealPath());
+                                $extension = $file->getClientOriginalExtension() ?? 'png';
+                                $imageName = 'chadhava_' . time() . rand() . '.' . $extension;
+                                $chadhavaData['chadhava_image'] = StorageHelper::uploadToActiveStorage($imageContent, $imageName, 'puja_images');
+                            }
+
+                            if ($cId && in_array($cId, $existingIds)) {
+                                PujaChadhava::where('id', $cId)->update($chadhavaData);
+                                $processedIds[] = (int)$cId;
+                            } else {
+                                $newCh = PujaChadhava::create($chadhavaData);
+                                $processedIds[] = $newCh->id;
+                            }
+                        }
+                    }
+                }
+
+                // Delete items removed from UI
+                $toDelete = array_diff($existingIds, $processedIds);
+                if (!empty($toDelete)) {
+                    PujaChadhava::whereIn('id', $toDelete)->delete();
+                }
             } else {
                 return redirect(LOGINPATH);
             }

@@ -12,10 +12,18 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('astrologers', function (Blueprint $table) {
-            $table->integer('premium_pack_mins')->default(30)->after('charge');
-            $table->integer('premium_pack_discount')->default(10)->after('premium_pack_mins');
-            $table->integer('instant_pack_mins')->default(15)->after('premium_pack_discount');
-            $table->integer('instant_pack_discount')->default(5)->after('instant_pack_mins');
+            if (!Schema::hasColumn('astrologers', 'premium_pack_mins')) {
+                $table->integer('premium_pack_mins')->default(30)->after('charge');
+            }
+            if (!Schema::hasColumn('astrologers', 'premium_pack_discount')) {
+                $table->integer('premium_pack_discount')->default(10)->after('premium_pack_mins');
+            }
+            if (!Schema::hasColumn('astrologers', 'instant_pack_mins')) {
+                $table->integer('instant_pack_mins')->default(15)->after('premium_pack_discount');
+            }
+            if (!Schema::hasColumn('astrologers', 'instant_pack_discount')) {
+                $table->integer('instant_pack_discount')->default(5)->after('instant_pack_mins');
+            }
         });
     }
 

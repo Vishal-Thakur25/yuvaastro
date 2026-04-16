@@ -289,7 +289,7 @@ class OrderController extends Controller
                         ->select('user_device_details.*')
                         ->get();
                     if ($userDeviceDetail && count($userDeviceDetail) > 0) {
-                        $title = $request->status == 'Confirmed' ? 'Your Order has been accept from admin' : 'Your Order ' . $request->status . ' Successfully';
+                        $title = $request->status == 'Confirmed' ? 'Your Order has been accept from Yuva Astro' : 'Your Order ' . $request->status . ' Successfully';
 
 
 

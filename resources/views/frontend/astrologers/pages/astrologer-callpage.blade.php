@@ -292,8 +292,8 @@ $call_type = request()->query('call_type');
 
 <script>
     // Global variables for astrologer
-    let currentProvider = "{{ $callrequest->call_method }}";
-    let callDuration = {{ $callrequest->call_duration }};
+    let currentProvider = @json($callrequest->call_method ?? 'agora');
+    let callDuration = parseInt("{{ $callrequest->call_duration }}") || 0;
     let remainingTime = callDuration;
     let timerInterval;
     let callEnded = false;
@@ -309,21 +309,44 @@ $call_type = request()->query('call_type');
 
     $(document).ready(function() {
         console.log('Initializing astrologer call with provider:', currentProvider);
+        
+        // 1. Initial UI update
+        updateTimer();
+        
+        // 2. Immediate call initialization (don't wait for timer sync)
         initializeCall();
-        startTimer();
+        
+        // 3. Setup Kundali button
         setupKundaliButton();
+        
+        // 4. Async timer synchronization
+        syncTimerWithServer();
     });
+
+    function syncTimerWithServer() {
+        $.get("{{ route('front.getDateTime') }}", function(response) {
+            const currentTime = new Date(response).getTime();
+            const updateTime = new Date("{{ $callrequest->updated_at }}").getTime();
+            const elapsedTime = Math.floor((currentTime - updateTime) / 1000);
+            
+            remainingTime = callDuration - elapsedTime;
+            if (remainingTime < 0) remainingTime = 0;
+            
+            console.log('Timer synced with server. Remaining:', remainingTime);
+            updateTimer();
+            startTimer();
+        }).fail(function() {
+            console.warn('Failed to sync timer with server, starting local timer');
+            startTimer();
+        });
+    }
 
     function initializeCall() {
         showLoading('Initializing call...');
         
-        if (currentProvider === 'agora') {
-            initializeAgora();
-        } else if (currentProvider === 'zegocloud') {
+        if (currentProvider === 'zegocloud') {
             initializeZegocloudUIKit();
         } else {
-            // Default to Agora
-            currentProvider = 'agora';
             initializeAgora();
         }
     }
@@ -343,8 +366,8 @@ $call_type = request()->query('call_type');
             const appID = Number("{{ systemflag('zegoAppId') }}");
             const serverSecret = "{{ systemflag('zegoServerSecret') }}";
             const userID = "{{ $astrologerId }}";
-            const userName = "{{astroauthcheck()['name']}}";
-            const roomID = document.getElementById('channel').value;
+            const userName = @json(astroauthcheck()['name'] ?? 'Astrologer');
+            const roomID = document.getElementById('channel').value || "AstroWayGuru{{ $callrequest->id }}";
             const isVideoCall = "{{ $call_type }}" == "11";
             const scenarioMode = ZegoUIKitPrebuilt.OneONoneCall || ZegoUIKitPrebuilt.GroupCall;
 
@@ -509,54 +532,35 @@ $call_type = request()->query('call_type');
         alert('Error: ' + message);
     }
 
-    function startTimer(updateTime) {
-                setupFirebaseListener();
-                // var currentTime = new Date().getTime();
-                // var elapsedTime = Math.floor((currentTime - updateTime) / 1000);
-                // var remainingTime = callDuration - elapsedTime;
-                let currentTime = remainingTime = elapsedTime='';
-                $.get("{{ route('front.getDateTime') }}", function(response) {
-                        // Assuming the response contains the server time in 'Y-m-d H:i:s' format
-                        currentTime = new Date(response).getTime();
+    function updateTimer() {
+        var minutes = Math.floor(remainingTime / 60);
+        var seconds = remainingTime % 60;
+        var formattedTime = (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
+        const timerEl = document.getElementById('remainingTime');
+        if (timerEl) {
+            timerEl.innerHTML = formattedTime;
+        }
+    }
 
-                        // Calculate elapsed time and remaining time
-                        let elapsedTime = Math.floor((currentTime - updateTime) / 1000);
-                        remainingTime = callDuration - elapsedTime;
-                        // Ensure remainingTime is not negative
-                        if (remainingTime < 0) {
-                            remainingTime = 0;
-                        }
-                    // startTimer();
+    function startTimer() {
+        updateTimer();
 
-                    }).fail(function() {
-                        console.error("Error fetching server time");
-                    });
+        if (timerInterval) clearInterval(timerInterval);
 
-                function updateTimer() {
-                    var minutes = Math.floor(remainingTime / 60);
-                    var seconds = remainingTime % 60;
-
-                    var formattedTime = (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') +
-                        seconds;
-                    document.getElementById('remainingTime').innerHTML = formattedTime;
-                }
-
-                // Initial display
-                updateTimer();
-
-                timerInterval = setInterval(function() {
-                    remainingTime--;
-                    if (remainingTime < 0) {
-                        remainingTime = 0;
-                    }
-                    updateTimer();
-
-                    if (remainingTime <= 0) {
-                        endCall();
-                        clearInterval(timerInterval);
-                    }
-                }, 1000);
+        timerInterval = setInterval(function() {
+            remainingTime--;
+            if (remainingTime < 0) {
+                remainingTime = 0;
             }
+            updateTimer();
+
+            if (remainingTime <= 0) {
+                console.log('Time expired, ending call');
+                endCall();
+                clearInterval(timerInterval);
+            }
+        }, 1000);
+    }
 
     async function endCall() {
         if (callEnded) return;

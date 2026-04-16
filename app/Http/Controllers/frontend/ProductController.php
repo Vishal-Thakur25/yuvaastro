@@ -30,7 +30,7 @@ class ProductController extends Controller
     private function resolveProductPricing($product, int $quantity): array
     {
         $quantity = max(1, $quantity);
-        $unitPrice = (float) $product->getRawOriginal('amount');
+        $unitPrice = $product ? (float) $product->getRawOriginal('amount') : 0;
         $deals = $this->getDecodedQuantityDeals($product);
 
         $matchedDeal = collect($deals)->first(function ($deal) use ($quantity) {
@@ -73,7 +73,10 @@ class ProductController extends Controller
         $getsystemflag = SystemFlag::all();
         $currency = $getsystemflag->where('name', 'currencySymbol')->first();
 
-        $productlist = Product::query();
+        $productlist = Product::query()->where(function($q) {
+            $q->where('isDelete', '=', 0)
+              ->orWhereNull('isDelete');
+        });
         if ($productSubCategoryId) {
             $productlist->where('productSubCategoryId', '=', $productSubCategoryId);
         } elseif ($productCategoryId) {
@@ -125,7 +128,12 @@ class ProductController extends Controller
         $getsystemflag = SystemFlag::all();
         $currency = $getsystemflag->where('name', 'currencySymbol')->first();
 
-        $productlist = Product::query()->where('isActive', 1)->where('astromall_products.id', '!=', $getproductdetails->id)->orderBy('created_at', 'desc')->take(4)->get();
+        $productlist = Product::query()->where('isActive', 1)
+            ->where(function($q) {
+                $q->where('isDelete', '=', 0)
+                  ->orWhereNull('isDelete');
+            })
+            ->where('astromall_products.id', '!=', $getproductdetails->id)->orderBy('created_at', 'desc')->take(4)->get();
 
         $productReview = DB::table('user_reviews')
             ->join('users', 'users.id', '=', 'user_reviews.userId')
@@ -159,6 +167,10 @@ class ProductController extends Controller
             ->where('astromall_products.id', '=', $request->id)
             ->select('astromall_products.*', 'product_categories.name as productCategory')
             ->first();
+
+        if (!$getproductdetails) {
+            return redirect()->route('front.getproducts');
+        }
 
         $getsystemflag = SystemFlag::all();
         $gstvalue = $getsystemflag->where('name', 'Gst')->first();

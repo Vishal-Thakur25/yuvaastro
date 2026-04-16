@@ -145,7 +145,7 @@ Route::get('/verifyOtp', [AuthController::class, 'verifyOtp'])->name('front.veri
 Route::get('/logout', [AuthController::class, 'logout'])->name('front.logout');
 Route::post('/updateprofile', [AccountController::class, 'updateprofile'])->name('front.updateprofile');
 Route::get('/deleteAccount', [AccountController::class, 'deleteAccount'])->name('front.deleteAccount');
-Route::get('/checkout/{id}', [ProductController::class, 'checkout'])->name('front.checkout');
+Route::match(['get', 'post'], '/checkout/{id}', [ProductController::class, 'checkout'])->name('front.checkout');
 Route::post('/checkout/prepare-payment', [ProductController::class, 'prepareCheckoutPayment'])->name('front.checkout.preparePayment');
 Route::get('/my-orders', [ProductController::class, 'myOrders'])->name('front.myOrders');
 Route::get('/my-reports', [ReportController::class, 'getMyReport'])->name('front.getMyReport');
@@ -174,6 +174,26 @@ Route::get('donations', [FrontendDonationController::class, 'donationList'])->na
 Route::post('donate-now', [FrontendDonationController::class, 'donateNow'])->name('front.donateNow');
 Route::get('my-donations', [FrontendDonationController::class, 'myDonations'])->name('front.myDonations');
 Route::post('donation-payment-success', [FrontendDonationController::class, 'donationSuccess'])->name('front.donation.success');
+
+//Puja related routes
+Route::post('validate-coupon', [FrontendPujaController::class, 'validateCoupon'])->name('front.validateCoupon');
+Route::post('validate-product-coupon', [ProductController::class, 'validateCoupon'])->name('front.validateProductCoupon');
+Route::get('puja/category/list', [FrontendPujaController::class, 'pujaCategory'])->name('front.pujaCategory');
+Route::get('puja-list/{id}', [FrontendPujaController::class, 'pujaList'])->name('front.pujaList');
+Route::get('puja-details/{slug}', [FrontendPujaController::class, 'pujaDetails'])->name('front.pujaDetails');
+Route::get('group-puja/category/list', [FrontendGroupPujaController::class, 'groupPujaCategory'])->name('front.groupPujaCategory');
+Route::get('group-puja-list/{id}', [FrontendGroupPujaController::class, 'groupPujaList'])->name('front.groupPujaList');
+Route::get('group-puja-details/{slug}', [FrontendGroupPujaController::class, 'groupPujaDetails'])->name('front.groupPujaDetails');
+Route::get('group-puja-chadhava/{slug}', [FrontendGroupPujaController::class, 'groupPujaChadhava'])->name('front.groupPujaChadhava');
+Route::get('offerings', [FrontendGroupPujaController::class, 'allOfferings'])->name('front.allOfferings');
+Route::match(['get', 'post'], 'group-puja/checkout/{slug}/{id}', [FrontendPujaController::class, 'groupPujacheckout'])->name('front.groupPujacheckout');
+Route::post('book-group-chadhava', [FrontendPujaController::class, 'bookGroupChadhava'])->name('front.bookGroupChadhava');
+
+Route::match(['get', 'post'], '/puja/checkout/{slug}/{id}/{package_id?}', [FrontendPujaController::class, 'pujacheckout'])->name('front.pujacheckout');
+Route::post('userPujaOrder/add', [FrontendPujaController::class, 'addUserPujaOrder'])->name('front.addUserPujaOrder');
+Route::get('userPujaOrder/add', function () {
+    return redirect()->route('front.home');
+});
 
 Route::get('/{slug}', [FrontendPageManagementController::class, 'show'])->name('pages.show');
 
@@ -238,8 +258,8 @@ Route::middleware(['web'])->prefix($professionTitle)->group(function () use ($pr
     Route::delete('puja/delete/{id}', [AstrologerPujaController::class, 'deletePuja'])->name('front.astrologers.delete-puja');
 
     // Profile Boost
-    Route::get('profile-boost-history', [ProfileBoostController::class, 'history'])->name('front.astrologers.profile-boost-history');
-    Route::post('profile-boost-store', [ProfileBoostController::class, 'profileBoostStore'])->name('front.astrologers.profile-boost-store');
+    // Route::get('profile-boost-history', [ProfileBoostController::class, 'history'])->name('front.astrologers.profile-boost-history');
+    // Route::post('profile-boost-store', [ProfileBoostController::class, 'profileBoostStore'])->name('front.astrologers.profile-boost-store');
 });
 
 Route::post('/' . $professionTitle . '/get-chat-requests', [AstrologerHomeController::class, 'getChatRequests'])->name('astrologer.chat.requests');
@@ -250,22 +270,6 @@ Route::get('/astro/schedules', [LiveAstroController::class, 'scheduleListweb'])-
 Route::post('/schedule/update/{id}', [LiveAstroController::class, 'updateLiveSchedule'])->name('schedule.update');
 Route::post('/schedule/delete/{id}', [LiveAstroController::class, 'deleteLiveSchedule'])->name('schedule.delete');
 
-//Puja related routes
-Route::post('validate-coupon', [FrontendPujaController::class, 'validateCoupon'])->name('front.validateCoupon');
-Route::post('validate-product-coupon', [ProductController::class, 'validateCoupon'])->name('front.validateProductCoupon');
-Route::get('puja/category/list', [FrontendPujaController::class, 'pujaCategory'])->name('front.pujaCategory');
-Route::get('puja-list/{id}', [FrontendPujaController::class, 'pujaList'])->name('front.pujaList');
-Route::get('puja-details/{slug}', [FrontendPujaController::class, 'pujaDetails'])->name('front.pujaDetails');
-Route::get('group-puja/category/list', [FrontendGroupPujaController::class, 'groupPujaCategory'])->name('front.groupPujaCategory');
-Route::get('group-puja-list/{id}', [FrontendGroupPujaController::class, 'groupPujaList'])->name('front.groupPujaList');
-Route::get('group-puja-details/{slug}', [FrontendGroupPujaController::class, 'groupPujaDetails'])->name('front.groupPujaDetails');
-Route::get('group-puja/checkout/{slug}/{id}', [FrontendPujaController::class, 'groupPujacheckout'])->name('front.groupPujacheckout');
-
-Route::get('/puja/checkout/{slug}/{id}/{package_id?}', [FrontendPujaController::class, 'pujacheckout'])->name('front.pujacheckout');
-Route::post('userPujaOrder/add', [FrontendPujaController::class, 'addUserPujaOrder'])->name('front.addUserPujaOrder');
-Route::get('userPujaOrder/add', function () {
-    return redirect()->route('front.home');
-});
 
 Route::get('/broadcast/create/{puja_id}', [BroadcastController::class, 'create'])->name('broadcast.create');
 Route::get('/broadcast/view/{roomId}/{userid}', [BroadcastController::class, 'view'])->name('broadcast.view');

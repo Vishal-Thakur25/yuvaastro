@@ -29,6 +29,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
+        if (!defined('LOGINPATH')) {
+            define('LOGINPATH', '/admin/login');
+        }
+
         Paginator::defaultView('vendor.pagination.simple-tailwind');
 
         View::composer('*', function ($view) {

@@ -88,7 +88,8 @@ class AstrologerController extends Controller
 
 
                 $astrologerCount = $astrologers->count();
-                $astrologers = $astrologers->orderBy('id', 'DESC')
+                $astrologers = $astrologers->orderBy('is_pinned', 'DESC')
+                    ->orderBy('id', 'DESC')
                     ->skip($paginationStart)
                     ->take($this->limit)
                     ->get();
@@ -288,6 +289,30 @@ class AstrologerController extends Controller
                 return response()->json([
                     'success' => true,
                     'message' => 'Astrologer status updated successfully',
+                ]);
+            } else {
+                return response()->json(['message' => 'Unauthorized'], 401);
+            }
+        } catch (Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function pinnedAstrologerApi(Request $request)
+    {
+        try {
+            if (Auth::guard('web')->check()) {
+                $eid = $request->filed_id;
+                $astrologer = Astrologer::find($eid);
+                $astrologer->is_pinned = !$astrologer->is_pinned;
+                $astrologer->update();
+                
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Astrologer pinned status updated successfully',
                 ]);
             } else {
                 return response()->json(['message' => 'Unauthorized'], 401);
@@ -854,7 +879,7 @@ class AstrologerController extends Controller
             }
 
             $time = Carbon::now()->timestamp;
-            $path = $user->profile; // default to old path from user profile
+            $path = $astrologer->profileImage ? $astrologer->profileImage : $user->profile; // default to existing path
 
             // Upload profileImage image if new file is provided
             if ($imageContent) {
@@ -999,26 +1024,21 @@ class AstrologerController extends Controller
                     }
 
                     if ($req->hasFile($inputName)) {
-                        $docImage = base64_encode(file_get_contents($req->file($inputName)));
-                        $time = Carbon::now()->timestamp;
-                        $destinationpath = 'public/storage/images/documents/';
-                        $imageName = $inputName . '_' . $astrologer->id . $time;
-                        $docPath = $destinationpath . $imageName . '.png';
-                        if (!File::exists(base_path($destinationpath))) {
-                            File::makeDirectory(base_path($destinationpath), 0777, true, true);
+                        $docFile = $req->file($inputName);
+                        $fileContent = file_get_contents($docFile->getRealPath());
+                        if ($fileContent) {
+                            $time = Carbon::now()->timestamp;
+                            $imageName = $inputName . '_' . ($astrologer->userId ?: $astrologer->id) . '_' . $time . '.png';
+                            
+                            // Use StorageHelper to handle upload (local/S3/DO/Google)
+                            $docPath = StorageHelper::uploadToActiveStorage($fileContent, $imageName, 'images/documents');
+                            
+                            $astrologer->$inputName = $docPath;
                         }
-                        file_put_contents(base_path($docPath), base64_decode($docImage));
-                        $astrologer->$inputName = $docPath;
-                    } elseif (!$req->hasFile($inputName) && $astrologer->$inputName) {
-                        // Keep existing document if no new file uploaded
-                        $astrologer->$inputName = $astrologer->$inputName;
-                    } else {
-                        $astrologer->$inputName = null;
                     }
                 }
 
-
-                $astrologer->update();
+                $astrologer->save();
                 if ($req->astrologerAvailability) {
                     $availability = DB::Table('astrologer_availabilities')
                         ->where('astrologerId', '=', $req->id)->delete();

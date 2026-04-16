@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+if (!defined('LOGINPATH')) define('LOGINPATH', '/admin/login');
+
 use App\Http\Controllers\Controller;
 use Carbon\Carbon;
 use Exception;

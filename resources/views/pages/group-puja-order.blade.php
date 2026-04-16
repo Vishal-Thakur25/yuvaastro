@@ -36,6 +36,7 @@
                         <th class="text-center whitespace-nowrap">Contact</th>
                         <th class="text-center whitespace-nowrap">Address</th>
                         <th class="text-center whitespace-nowrap">Puja</th>
+                        <th class="text-center whitespace-nowrap">Chadhava</th>
                         <th class="text-center whitespace-nowrap">Price</th>
                         <th class="text-center whitespace-nowrap">Order Date</th>
                         <th class="text-center whitespace-nowrap">Puja Date</th>
@@ -75,6 +76,15 @@
                                 {{ $order->address_flatno }}, {{ $order->address_locality }}, {{ $order->address_city }}
                             </td>
                             <td class="text-center">{{ $order->puja_name }}</td>
+                            <td class="text-center">
+                                @if(!empty($order->selected_chadhava))
+                                    @foreach($order->selected_chadhava as $chadhava)
+                                        <div class="whitespace-nowrap">{{ $chadhava['name'] }} ({{ $currency->value }}{{ $chadhava['price'] }})</div>
+                                    @endforeach
+                                @else
+                                    --
+                                @endif
+                            </td>
                             <td class="text-center">{{ $currency->value }} {{ number_format($order->order_total_price, 2) }}</td>
                             <td class="text-center">
                                 {{ $order->created_at ? date('d-m-Y h:i a', strtotime($order->created_at)) : '--' }}

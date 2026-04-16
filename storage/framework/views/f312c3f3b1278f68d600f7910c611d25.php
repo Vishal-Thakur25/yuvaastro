@@ -68,6 +68,7 @@
                             <th class="text-center whitespace-nowrap">LIVE</th>
                             <th class="text-center whitespace-nowrap">CREATED AT</th>
                             <th class="text-center whitespace-nowrap">STATUS</th>
+                            <th class="text-center whitespace-nowrap">PIN</th>
                             <th class="text-center whitespace-nowrap">ACTIONS</th>
                         </tr>
                     </thead>
@@ -157,6 +158,14 @@
                                             <i data-lucide="check-square" class="w-4 h-4 mr-2"></i>
                                             <?php echo e($astro['isVerified'] ? 'Verified' : 'unverified'); ?>
 
+                                        </div>
+                                    </td>
+
+                                    <td class="w-40">
+                                        <div class="form-check form-switch justify-center w-full sm:w-auto sm:ml-auto mt-3 sm:mt-0">
+                                            <input class="astro-pin-toggle form-check-input mr-0 ml-3" type="checkbox"
+                                                data-id="<?php echo e($astro['id']); ?>"
+                                                <?php echo e($astro['is_pinned'] ? 'checked' : ''); ?> />
                                         </div>
                                     </td>
 
@@ -504,6 +513,33 @@
                              console.log("Raw Response:", xhr.responseText);
                         }
                         toastr.error(errorMessage); 
+                    }
+                });
+            });
+            jQuery(document).on('change', '.astro-pin-toggle', function () {
+                var $toggle = jQuery(this);
+                var id = $toggle.data('id');
+
+                jQuery.ajax({
+                    url: '<?php echo e(route('pinnedAstrologerApi')); ?>',
+                    type: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': '<?php echo e(csrf_token()); ?>',
+                        'Accept': 'application/json'
+                    },
+                    data: {
+                        filed_id: id,
+                    },
+                    success: function (data) {
+                        if (data.success) {
+                            toastr.success(data.message);
+                        } else {
+                            toastr.error(data.message || 'Failed to update pin status');
+                        }
+                    },
+                    error: function (xhr, status, error) {
+                        $toggle.prop('checked', !$toggle.is(':checked'));
+                        toastr.error('Failed to update pin status'); 
                     }
                 });
             });

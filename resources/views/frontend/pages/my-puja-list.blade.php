@@ -110,8 +110,22 @@
                                                 </div>
                                             </td>
 
-                                            <td class="text-center" style="cursor:pointer;">
-                                                @if(!empty($pujadata->group_puja_id))
+                                             <td class="text-center" style="cursor:pointer;">
+                                                @if(!empty($pujadata->selected_chadhava) && count($pujadata->selected_chadhava) > 0)
+                                                    <div class="text-left small">
+                                                        <strong class="d-block mb-1 border-bottom">Offerings:</strong>
+                                                        @foreach($pujadata->selected_chadhava as $chadhava)
+                                                            <div class="d-flex justify-content-between mb-1">
+                                                                <span class="text-muted">{{ $chadhava['name'] }}:</span>
+                                                                <span class="fw-bold">{{ $currency->value }}{{ number_format($chadhava['price'], 2) }}</span>
+                                                            </div>
+                                                        @endforeach
+                                                        @if(!empty($pujadata->package))
+                                                            <strong class="d-block mt-2 mb-1 border-bottom">Package:</strong>
+                                                            <span>{{ $pujadata->package->title }}</span>
+                                                        @endif
+                                                    </div>
+                                                @elseif(!empty($pujadata->group_puja_id))
                                                     <span>Group Participation</span>
                                                 @else
                                                     <a class="color-red" data-toggle="modal" data-target="#packageDetailsModal"

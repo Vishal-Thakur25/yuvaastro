@@ -26,31 +26,56 @@ class DonationController extends Controller
 
         $user = authcheck();
         
+        if (!$user && !$request->guest_name) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please login or provide your details to continue.'
+            ]);
+        }
+
+        $userId = $user ? $user['id'] : null;
+        
         // Create donation record
         $donation = Donation::create([
-            'user_id' => $user['id'],
+            'user_id' => $userId,
+            'guest_name' => $request->guest_name,
+            'guest_email' => $request->guest_email,
+            'guest_mobile' => $request->guest_mobile,
+            'is_public' => $request->is_public ?? 1,
             'amount' => $amount,
             'gst_percentage' => $gst_percent,
             'gst_amount' => $gst_amount,
             'total_amount' => $total_amount,
             'status' => 'pending'
         ]);
-
+ 
         // Create universal payment record for dynamic gateway selection
         $payment = \App\Models\UserModel\Payment::create([
-            'userId' => $user['id'],
+            'userId' => $userId,
             'amount' => $total_amount,
             'paymentStatus' => 'pending',
             'payment_for' => 'donation',
-            'createdBy' => $user['id'],
-            'modifiedBy' => $user['id'],
+            'createdBy' => $userId,
+            'modifiedBy' => $userId,
             'payment_order_info' => ['donation_id' => $donation->id],
             'created_at' => now(),
             'updated_at' => now()
         ]);
-
+ 
         // Prepare user details for payment processing
-        $userRecord = \App\Models\UserModel\User::find($user['id']);
+        if ($userId) {
+            $userRecord = \App\Models\UserModel\User::find($userId);
+            $payerEmail = $userRecord->email;
+            $payerName = $userRecord->name;
+            $payerMobile = $userRecord->contactNo;
+            $customerId = 'CUSTOMER' . $userRecord->id;
+        } else {
+            $payerEmail = $request->guest_email;
+            $payerName = $request->guest_name;
+            $payerMobile = $request->guest_mobile;
+            $customerId = 'GUEST' . $donation->id;
+        }
+
         $userDetails = [
             'amounts' => [
                 'INR' => $payment->amount,
@@ -62,32 +87,84 @@ class DonationController extends Controller
                 'ZAR' => $payment->amount,
             ],
             'order_id' => 'ORDS' . uniqid(),
-            'customer_id' => 'CUSTOMER' . $userRecord->id,
+            'customer_id' => $customerId,
             'item_name' => 'Donation',
             'item_qty' => 1,
             'item_id' => 'DON' . $donation->id,
-            'payer_email' => $userRecord->email,
-            'payer_name' => $userRecord->name,
-            'payer_mobile' => $userRecord->contactNo,
+            'payer_email' => $payerEmail,
+            'payer_name' => $payerName,
+            'payer_mobile' => $payerMobile,
             'mobile_code' => '91',
-            'mobile_number' => $userRecord->contactNo,
+            'mobile_number' => $payerMobile,
             'ip_address' => $request->ip(),
             'pay_id' => $payment->id,
             'amount' => $payment->amount // Added for flat access
         ];
+
+        // Find active payment gateway to process directly
+        $configData = configItem();
+        $activeGateway = null;
+        if (isset($configData['payments']['gateway_configuration'])) {
+            $gateways = $configData['payments']['gateway_configuration'];
+            // Priority to Zwitch if enabled, else first enabled one
+            if (isset($gateways['zwitch']) && $gateways['zwitch']['enable']) {
+                $activeGateway = 'zwitch';
+            } else {
+                foreach ($gateways as $key => $gw) {
+                    if (isset($gw['enable']) && $gw['enable']) {
+                        $activeGateway = $key;
+                        break;
+                    }
+                }
+            }
+        }
+
+        $zwitchData = null;
+        if ($activeGateway === 'zwitch') {
+            $zwitchService = new \App\Service\ZwitchService();
+            $zwitchResponse = $zwitchService->processZwitchRequest([
+                'amount' => $payment->amount,
+                'pay_id' => $payment->id,
+                'payer_email' => $payerEmail,
+                'payer_name' => $payerName,
+                'payer_mobile' => $payerMobile,
+            ]);
+
+            if (isset($zwitchResponse['status']) && $zwitchResponse['status'] === 'success') {
+                $zwitchData = [
+                    'payment_token' => $zwitchResponse['payment_token'],
+                    'access_key' => $zwitchResponse['access_key'],
+                    'order_id' => $zwitchResponse['order_id'],
+                    'amount' => $zwitchResponse['amount'],
+                    'pay_id' => $zwitchResponse['pay_id'],
+                ];
+            }
+        }
+
+        $redirectUrl = route('payment') . "?payid=" . $payment->id;
+        if ($activeGateway) {
+            $redirectUrl .= "&gateway=" . $activeGateway;
+        }
 
         return response()->json([
             'success' => true,
             'donation_id' => $donation->id,
             'payment_id' => $payment->id,
             'userDetails' => $userDetails,
-            'redirect' => route('payment') . "?payid=" . $payment->id
+            'redirect' => $redirectUrl,
+            'zwitch_data' => $zwitchData,
+            'active_gateway' => $activeGateway
         ]);
     }
 
     public function myDonations()
     {
-        $donations = Donation::where('user_id', authcheck()->id)
+        $user = authcheck();
+        if (!$user) {
+            return redirect()->route('front.home');
+        }
+
+        $donations = Donation::where('user_id', $user->id)
             ->where('status', 'success')
             ->orderBy('created_at', 'desc')
             ->get();
@@ -105,11 +182,18 @@ class DonationController extends Controller
             ]);
 
             // Update Announcement Bar flags
-            $user = \App\Models\UserModel\User::find($donation->user_id);
-            if ($user) {
-                DB::table('systemflag')->where('name', 'donation_customer_name')->update(['value' => $user->name]);
-                DB::table('systemflag')->where('name', 'donation_display_amount')->update(['value' => $donation->amount]);
+            $displayName = 'Anonymous';
+            if ($donation->is_public) {
+                if ($donation->user_id) {
+                    $user = \App\Models\UserModel\User::find($donation->user_id);
+                    $displayName = $user ? $user->name : 'Anonymous';
+                } else {
+                    $displayName = $donation->guest_name ?: 'Anonymous';
+                }
             }
+
+            DB::table('systemflag')->where('name', 'donation_customer_name')->update(['value' => $displayName]);
+            DB::table('systemflag')->where('name', 'donation_display_amount')->update(['value' => $donation->amount]);
 
             return response()->json(['success' => true, 'amount' => $donation->total_amount]);
         }

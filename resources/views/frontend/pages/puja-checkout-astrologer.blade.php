@@ -454,8 +454,11 @@ $apikey = DB::table('systemflag')->where('name', 'googleMapApiKey')->first();
     </script>
 
     <script>
-        document.getElementById('clearButton').addEventListener('click', function () {
-            window.location.href = "{{route('front.pujaAstrologerList',['slug'=>$puja->slug,'package_id'=>$puja->packages->id])}}"; 
-        });
+        const clearButton = document.getElementById('clearButton');
+        if (clearButton) {
+            clearButton.addEventListener('click', function () {
+                window.location.href = "{{route('front.pujaAstrologerList',['slug'=>$puja->slug,'package_id'=>$puja->packages->id])}}"; 
+            });
+        }
     </script>
 @endsection

@@ -231,6 +231,14 @@ public function addCallRequest(Request $req)
 
         $professionTitle = DB::table('systemflag')->where('name', 'professionTitle')->value('value') ?? 'Partner';
         $astrologerOnlineOffline = DB::table('astrologers')->where('id', '=', $req->astrologerId)->first();
+        if (!$astrologerOnlineOffline) {
+            return response()->json([
+                'recordList' => [
+                    'message' => 'Call request cannot be sent. The ' . $professionTitle . ' was not found.',
+                ],
+                'status' => 404,
+            ], 404);
+        }
         if ($astrologerOnlineOffline->callStatus == "Offline" || $astrologerOnlineOffline->callStatus == "Busy") {
             if ($astrologerOnlineOffline->callStatus == "Offline" && !$astrologerOnlineOffline->emergencyCallStatus) {
                 return response()->json([
@@ -881,6 +889,9 @@ public function addCallRequest(Request $req)
             if ($callRequest) {
                 $callRequest->callStatus = 'Accepted';
                 $callRequest->updated_at = $currenttimestamp;
+                if (empty($callRequest->channelName)) {
+                    $callRequest->channelName = 'AstroWayGuru' . $callRequest->id;
+                }
                 $callRequest->save();
             }
 
@@ -956,14 +967,22 @@ public function addCallRequest(Request $req)
             } else if ($callRequest->call_type == '11') {
                 $call_type = 'video call';
             }
-            if ($req->fromWeb) {
+            if ($req->fromWeb || empty($req->channelName)) {
                 $req->channelName = 'AstroWayGuru' . $req->callId;
+                $req->merge(['channelName' => $req->channelName]);
             }
             $astrologer = DB::Table('astrologers')
                 ->leftjoin('user_device_details', 'user_device_details.userId', 'astrologers.userId')
                 ->where('astrologers.id', '=', $callRequest->astrologerId)
                 ->select('astrologers.name as name', 'astrologers.profileImage', 'user_device_details.fcmToken', 'astrologers.charge', 'astrologers.videoCallRate')
                 ->get();
+            
+            if ($astrologer->isEmpty()) {
+                return response()->json([
+                    'message' => 'Astrologer details not found',
+                    'status' => 404,
+                ], 404);
+            }
             if ($callRequest->call_method == 'hms') {
 
                 if ($callRequest->call_duration < 120) {
@@ -1003,7 +1022,7 @@ public function addCallRequest(Request $req)
                 $callRequest->updated_at = $currenttimestamp;
                 $callRequest->token = $req->token;
                 $callRequest->channelName = $req->channelName;
-                $callRequest->update();
+                $callRequest->save();
             }
             $userDeviceDetail = DB::table('user_device_details')
                 ->WHERE('user_device_details.userId', '=', $callRequest->userId)
@@ -1021,16 +1040,19 @@ public function addCallRequest(Request $req)
             $blankimg = '/build/assets/images/person.png';
 
             if ($userDeviceDetail && count($userDeviceDetail) > 0) {
+                $astrologerName = $astrologer[0]->name ?? 'Astrologer';
+                $astrologerProfile = $astrologer[0]->profileImage ?? $blankimg;
+                $astrologerFcmToken = $astrologer[0]->fcmToken ?? null;
 
                 $response = FCMService::send(
                     $userDeviceDetail,
                     [
-                        'title' => 'Congrats, your ' . $call_type . ' request accepted by ' . $astrologer[0]->name,
+                        'title' => 'Congrats, your ' . $call_type . ' request accepted by ' . $astrologerName,
                         'body' => [
                             "astrologerId" => $callRequest->astrologerId,
-                            "astrologerName" => $astrologer[0]->name ? $astrologer[0]->name : 'User',
+                            "astrologerName" => $astrologerName,
                             "notificationType" => 1,
-                            "profile" => $astrologer[0]->profileImage ? $astrologer[0]->profileImage : $blankimg,
+                            "profile" => $astrologerProfile,
                             "token" => $callRequest->token,
                             "channelName" => $callRequest->channelName,
                             "callId" => $callRequest->id,
@@ -1038,7 +1060,7 @@ public function addCallRequest(Request $req)
                             "call_duration" => $callRequest->call_duration,
                             //'description' => '',
                             'description' => 'Get ready to connect and engage in meaningful conversation',
-                            'fcmToken' => $astrologer[0]->fcmToken,
+                            'fcmToken' => $astrologerFcmToken,
                             'icon' => 'public/notification-icon/telephone-call.png',
                             'charge' => $astrologer[0]->charge,
                             'videoCallRate' => $astrologer[0]->videoCallRate,

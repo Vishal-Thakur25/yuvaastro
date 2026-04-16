@@ -669,6 +669,11 @@ class AstrologerController extends Controller
             if ($req->inRandom) {
                 $astrologerQuery->orderByRaw('
                 CASE
+                    WHEN astrologers.is_pinned = 1 THEN 1
+                    ELSE 2
+                END
+                ')->orderByRaw('
+                CASE
                     WHEN abp.astrologer_id IS NOT NULL THEN 1
                     ELSE 2
                 END
@@ -682,6 +687,11 @@ class AstrologerController extends Controller
 
             } else {
                 $astrologerQuery->orderByRaw('
+                    CASE
+                        WHEN astrologers.is_pinned = 1 THEN 1
+                        ELSE 2
+                    END
+                ')->orderByRaw('
                     CASE
                         WHEN abp.astrologer_id IS NOT NULL THEN 1
                         ELSE 2

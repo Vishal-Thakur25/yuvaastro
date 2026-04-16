@@ -564,6 +564,7 @@ function PlacePujaOrder($req, $user_id)
         'coupon_code' => isset($req['coupon_code']) ? $req['coupon_code'] : null,
         'coupon_discount_amount' => isset($req['coupon_discount_amount']) ? $req['coupon_discount_amount'] : 0,
         'coupon_astrologer_id' => isset($req['coupon_astrologer_id']) ? $req['coupon_astrologer_id'] : null,
+        'selected_chadhava' => isset($req['selected_chadhava']) ? $req['selected_chadhava'] : null,
         'created_at' => Carbon::now(),
         'updated_at' => Carbon::now()
     ];

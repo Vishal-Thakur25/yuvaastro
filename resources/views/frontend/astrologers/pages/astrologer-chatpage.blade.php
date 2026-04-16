@@ -241,6 +241,13 @@
     opacity: 1;
     font-weight: 400;
 }
+ #endChat {
+        font-size: 12px;
+        padding: 5px 10px;
+        background:#fff;
+        color:#000;
+        font-weight:700;
+    }
 
     /* Show the profile details, timer, and controls in mobile view */
 @media (max-width: 767.98px) {
@@ -424,25 +431,32 @@
     }
         #kundaliTab {
             display: inline-flex !important;
-            /* Use inline-flex for wrapping behavior */
             flex-wrap: wrap !important;
-            /* Allow tabs to wrap to the next line */
             overflow-x: visible !important;
-            /* Disable horizontal scrolling */
         }
 
         .nav-tabs .nav-item {
             flex: 1 1 auto;
-            /* Allow tabs to grow and shrink as needed */
             text-align: center;
-            /* Center-align tab text */
         }
 
         #kundaliTab li a {
             padding: 0.5rem 0.75rem !important;
-            /* Adjust padding for smaller screens */
             font-size: 14px;
-            /* Reduce font size for better fit */
+        }
+
+        #kundaliModal .modal-xl {
+            max-width: 95%;
+            margin: 1.75rem auto;
+        }
+
+        @media (max-width: 576px) {
+            #kundaliModal .modal-dialog {
+                margin: 0.5rem;
+            }
+            #kundaliModal .modal-body {
+                padding: 10px;
+            }
         }
     }
 
@@ -482,7 +496,7 @@
 }
 
 .chat-messages {
-    margin-top:5rem;
+    margin-top:1rem;
        height: 74vh !important;
     max-height: 74vh !important;
      background-color: #f8f2ea !important;
@@ -528,7 +542,7 @@ main.content.chat-page-shell {
 .chat-page-header {
     display: block !important;
     position: fixed;
-    top: 160px;
+    top: 116px;
     left: 0;
     right: 0;
     width: 100%;
@@ -732,7 +746,7 @@ main.content.chat-page-shell {
 
     .chat-page-header {
         padding: 14px 16px !important;
-        top:75px;
+        top: 115px;;
     }
 
     .chat-page-header .d-flex {
@@ -765,7 +779,7 @@ main.content.chat-page-shell {
     }
 
     .chat-messages {
-        margin-top:0;
+        margin-top:6rem;
         flex: 1 1 auto;
         min-height: 0;
         /* height: auto !important; */
@@ -1846,10 +1860,23 @@ function copyPujaReferralLink(pujaId, userId, astrologerId, referralLink) {
                     success: function(response) {
                         //console.log(response); // Debugging
 
-                        if (!response || response.planet.status == 400 || response.planet
-                            .status == 402) {
-                             $('#kundaliContent').html('<h3 class="text-center mt-5 mb-5">No Kundali Found</h3>');
-                            return;
+                        // Check for errors in the planet object which contains the core status
+                        if (!response || response.error || !response.planet || response.planet.status == 400 || response.planet.status == 402) {
+                             var errorMsg = 'No Kundali Found';
+                             if (response && response.planet && response.planet.response) {
+                                 errorMsg = response.planet.response;
+                             } else if (response && response.message) {
+                                 errorMsg = response.message;
+                             }
+                             
+                             if (errorMsg === 'Kundali Report Fetched Successfully') {
+                                 errorMsg = 'Incomplete Birth Location (Latitude/Longitude missing)';
+                             }
+
+                             $('#kundaliContent').html('<h3 class="text-center mt-5 mb-5">' + errorMsg + '</h3>');
+                             $('#kundaliModal').modal('show');
+                             $('#kundaliButton').text('Kundali');
+                             return;
                         }
 
                         // Populate modal content dynamically

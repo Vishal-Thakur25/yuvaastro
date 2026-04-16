@@ -90,4 +90,9 @@ class Puja extends Model
     {
         return $this->belongsTo(Astrologer::class, 'astrologerId');
     }
+
+    public function chadhavas()
+    {
+        return $this->hasMany(PujaChadhava::class, 'puja_id')->where('isActive', true);
+    }
 }

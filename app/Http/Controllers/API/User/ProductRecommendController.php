@@ -115,6 +115,10 @@ class ProductRecommendController extends Controller
             ->join('astrologers', 'astrologers.id', '=', 'product_recommends.astrologerId')
             ->where('product_recommends.userId', '=', $req->userId)
             ->where('product_recommends.recommDateTime', '>=', Carbon::now()->subDay())
+            ->where(function($q) {
+                $q->where('astromall_products.isDelete', '=', 0)
+                  ->orWhereNull('astromall_products.isDelete');
+            })
             ->select(
                 'product_recommends.*',
                 'astrologers.name as astrologerName',

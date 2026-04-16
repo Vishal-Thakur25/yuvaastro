@@ -52,6 +52,7 @@
                         <th class="text-center whitespace-nowrap">Puja</th>
                         <th>Puja Images</th>
                         <th class="text-center whitespace-nowrap">Package</th>
+                        <th class="text-center whitespace-nowrap">Chadhava</th>
                         <th class="text-center whitespace-nowrap">Price</th>
                         <th class="text-center whitespace-nowrap">Order Date</th>
                         <th class="text-center whitespace-nowrap">Puja Date</th>
@@ -129,6 +130,15 @@
                                         </div>
                                 </td>
                                 <td class="text-center"><?php echo e($order->package_name); ?></td>
+                                <td class="text-center">
+                                    <?php if(!empty($order->selected_chadhava)): ?>
+                                        <?php $__currentLoopData = $order->selected_chadhava; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $chadhava): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                            <div class="whitespace-nowrap"><?php echo e($chadhava['name']); ?> (<?php echo e($currency->value); ?><?php echo e($chadhava['price']); ?>)</div>
+                                        <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                                    <?php else: ?>
+                                        --
+                                    <?php endif; ?>
+                                </td>
                                 <td class="text-center"><?php echo e($currency->value); ?> <?php echo e(number_format($order->order_total_price,2)); ?></td>
                                 <td class="text-center">
                                     <?php echo e($order->created_at ? date('d-m-Y h:i a', strtotime($order->created_at)) : '--'); ?>

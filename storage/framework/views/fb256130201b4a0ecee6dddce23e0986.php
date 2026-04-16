@@ -215,7 +215,7 @@
 <?php if($pujaCategories->isEmpty() && empty($hasGroupPuja)): ?>
 <div class="container mt-5 mb-5 justify-content-center">
     <div class="text-center">
-        <img src="<?php echo e(asset('frontend/homeimage/360.png')); ?>" alt="No Puja Found" class="img-fluid" style="max-width: 250px;" />
+        <img src="<?php echo e(asset('frontend/homeimage/group-puja.jpeg')); ?>" alt="No Puja Found" class="img-fluid" style="max-width: 250px;" />
         <h3 class="mt-4" style="color: var(--theme-purple-dark); font-weight: 700;">No Puja Category Found !</h3>
     </div>
 </div>
@@ -240,7 +240,7 @@
                 <a href="<?php echo e(route('front.groupPujaCategory')); ?>" class="puja-category-link">
                     <span class="category-ribbon" style="background:#6b4ca0;">Group Puja</span>
                     <div class="img-box-wrapper">
-                        <img src="<?php echo e(asset('frontend/homeimage/360.png')); ?>"
+                        <img src="<?php echo e(asset('frontend/homeimage/group-puja.jpeg')); ?>"
                             onerror="this.onerror=null;this.src='/build/assets/images/person.png';"
                             alt="Group Puja">
                     </div>

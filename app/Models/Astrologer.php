@@ -13,6 +13,7 @@ class Astrologer extends Model
     protected $table = 'astrologers';
     protected $fillable = [
         'userId',
+        'is_pinned',
         'name',
         'email',
         'contactNo',

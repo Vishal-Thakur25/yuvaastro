@@ -314,9 +314,7 @@ $countries = DB::table('countries')
                     <div class="register-progress-item">1. Personal</div>
                     <div class="register-progress-item">2. Skills</div>
                     <div class="register-progress-item">3. Profile</div>
-                    <div class="register-progress-item">4. Experience</div>
-                    <div class="register-progress-item">5. Bank</div>
-                    <div class="register-progress-item">6. Availability</div>
+                    <div class="register-progress-item">4. Bank</div>
                 </div>
                 <form action="{{route('front.astrologerstore')}}" method="POST" enctype="multipart/form-data">
                     @csrf
@@ -496,7 +494,7 @@ $countries = DB::table('countries')
                                     <!-- Add more categories as needed -->
                                 </select>
                             </div>
-                            <div class="col-md-6 mb-3">
+                            <!-- <div class="col-md-6 mb-3">
                                 <label for="charge">Add your charge(as per min in INR)<span
                                         class="red-color font-weight-bold">*</span></label>
                                 <input type="number" value="{{ old('charge') }}" id="charge" name="charge" class="form-control rounded"
@@ -526,19 +524,19 @@ $countries = DB::table('countries')
                                 <label for="reportRate_usd">Add your report charge ( in USD) </label>
                                 <input type="text" value="{{ old('reportRate_usd') }}" id="reportRate_usd" name="reportRate_usd" class="form-control rounded"
                                    >
-                            </div>
+                            </div> -->
                             <div class="col-md-6 mb-3">
                                 <label for="experienceInYears">Experience in years<span
                                         class="red-color font-weight-bold">*</span></label>
                                 <input type="number" value="{{ old('experienceInYears') }}" id="experienceInYears" name="experienceInYears"
                                     class="form-control rounded" required>
                             </div>
-                            <div class="col-md-6 mb-3">
+                            <!-- <div class="col-md-6 mb-3">
                                 <label for="dailyContribution">How many hours you can contribute daily?<span
                                         class="red-color font-weight-bold">*</span></label>
                                 <input type="number" value="{{ old('dailyContribution') }}" id="dailyContribution" name="dailyContribution"
                                     class="form-control rounded" required>
-                            </div>
+                            </div> -->
                             <div class="col-md-6 mb-3">
                                 <label for="hearAboutAstroguru">Where did you hear about {{ucfirst($appname)}}?</label>
                                 <input type="text" value="{{ old('hearAboutAstroguru') }}" id="hearAboutAstroguru" name="hearAboutAstroguru"
@@ -585,17 +583,17 @@ $countries = DB::table('countries')
                                 <input type="text" id="awhyOnBoard" name="whyOnBoard" value="{{ old('whyOnBoard') }}" class="form-control rounded"
                                     required>
                             </div>
-                            <div class="col-md-6 mb-3">
+                            <!-- <div class="col-md-6 mb-3">
                                 <label for="interviewSuitableTime">What is suitable time for interview?<span
                                         class="red-color font-weight-bold">*</span></label>
                                 <input type="time" value="{{ old('interviewSuitableTime') }}" id="interviewSuitableTime" name="interviewSuitableTime" class="form-control rounded" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
+                            </div> -->
+                            <!-- <div class="col-md-6 mb-3">
                                 <label for="currentCity">Which city do you currently live in?</label>
                                 <input type="text" value="{{ old('currentCity') }}" id="currentCity" name="currentCity" class="form-control rounded" maxlength="100">
                                 <input type="hidden" name="latitude" id="latitude" value="{{ old('latitude') }}">
                                 <input type="hidden" name="longitude" id="longitude" value="{{ old('longitude') }}">
-                            </div>
+                            </div> -->
                             <div class="col-md-6 mb-3">
                                 <label for="mainSourceOfBusiness">Main Source of business(Other than astrology)?<span
                                         class="red-color font-weight-bold">*</span></label>
@@ -608,7 +606,7 @@ $countries = DB::table('countries')
                                     <!-- Add more categories as needed -->
                                 </select>
                             </div>
-                            <div class="col-md-6 mb-3">
+                            <!-- <div class="col-md-6 mb-3">
                                 <label for="highestQualification">Select your qualification<span
                                         class="red-color font-weight-bold">*</span></label>
                                 <select class="form-control" name="highestQualification" id="highestQualification" required>
@@ -617,10 +615,10 @@ $countries = DB::table('countries')
                                         {{ $highest->qualificationName }}
                                     </option>
                                     @endforeach
-                                    <!-- Add more categories as needed -->
+                                     Add more categories as needed 
                                 </select>
-                            </div>
-                            <div class="col-md-6 mb-3">
+                            </div> -->
+                            <!-- <div class="col-md-6 mb-3">
                                 <label for="degree">Degree / Diploma<span
                                         class="red-color font-weight-bold">*</span></label>
                                 <select class="form-control" name="degree" id="degree">
@@ -629,10 +627,10 @@ $countries = DB::table('countries')
                                         {{ $qua->degreeName }}
                                     </option>
                                     @endforeach
-                                    <!-- Add more categories as needed -->
+                                     Add more categories as needed
                                 </select>
-                            </div>
-                            <div class="col-md-6 mb-3">
+                            </div> -->
+                            <!-- <div class="col-md-6 mb-3">
                                 <label for="college">College/School/University name</label>
                                 <input type="text" value="{{ old('college') }}" id="college" name="college" class="form-control rounded">
                             </div>
@@ -640,8 +638,8 @@ $countries = DB::table('countries')
                                 <label for="learnAstrology">From where did you learn Astrology?</label>
                                 <input type="text" value="{{ old('learnAstrology') }}" id="learnAstrology" name="learnAstrology"
                                     class="form-control rounded">
-                            </div>
-                            <div class="col-md-6 mb-3">
+                            </div> -->
+                            <!-- <div class="col-md-6 mb-3">
                                 <label for="instaProfileLink">Instagram profile link</label>
                                 <input type="text" value="{{ old('instaProfileLink') }}" id="instaProfileLink" name="instaProfileLink"
                                     class="form-control rounded">
@@ -665,7 +663,7 @@ $countries = DB::table('countries')
                                 <label for="websiteProfileLink">Website profile link</label>
                                 <input type="text" value="{{ old('websiteProfileLink') }}" id="websiteProfileLink" name="websiteProfileLink"
                                     class="form-control rounded">
-                            </div>
+                            </div> -->
                             <div class="col-md-6 mb-3">
                                 <label>Did anybody referred you?</label><br>
                                 <input type="radio" id="refer-yes" name="isAnyBodyRefer" value="1"> Yes
@@ -676,57 +674,6 @@ $countries = DB::table('countries')
                                 <textarea id="loginBio" name="loginBio" class="form-control rounded" oninput="countWords()" required>{{ old('loginBio') }} </textarea>
                                 <small id="wordCount">0 words</small>
 
-                            </div>
-
-                            <!-- Container for the referred person's name input with a dotted border -->
-                            <div id="refer-details-container" style="display: none; border: 2px dotted gray; padding: 15px; margin-bottom: 20px;">
-                                <div class="row">
-                                    <!-- Referred Person Name Input -->
-                                    <div class="col-md-12 mb-3">
-                                        <label for="referred-person-name">Referred Person Name</label>
-                                        <input type="text" id="referred-person-name" name="referedPerson" class="form-control" disabled>
-                                    </div>
-                                </div>
-                            </div>
-
-                        </div>
-                        <div class="col-12 text-center">
-                            <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="previousStep('step3', 'step2')">Previous</a>
-                            <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="nextStep('step3', 'step4')">Next</a>
-                        </div>
-                    </div>
-                    <!-- Step 4 -->
-                    <div id="step4"
-                        class="categorycontent step-4 sychics-join-form position-relative border px-4 pb-4 step">
-                        <h2 class="py-3 text-center"><small class="font-weight-bold">{{ucfirst($professionTitle)}} Sign Up - Step 4</small>
-                        </h2>
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="minimumEarning">Minimum Earning Expection<span
-                                        class="red-color font-weight-bold">*</span></label>
-                                <input type="text" value="{{ old('minimumEarning') }}" id="minimumEarning" name="minimumEarning"
-                                    class="form-control rounded" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="maximumEarning">Maximum Earning Expection<span
-                                        class="red-color font-weight-bold">*</span></label>
-                                <input type="text" value="{{ old('maximumEarning') }}" id="maximumEarning" name="maximumEarning"
-                                    class="form-control rounded" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="NoofforeignCountriesTravel">Number of the foreign countries you lived/travel
-                                    to?</label>
-                                <select class="form-control" name="NoofforeignCountriesTravel"
-                                    id="NoofforeignCountriesTravel">
-                                    @foreach ($countryTravel as $travel)
-                                    <option value='{{ $travel->NoOfCountriesTravell }}' {{ (collect(old('NoofforeignCountriesTravel'))->contains($travel->NoOfCountriesTravell)) ? 'selected' : '' }}>
-                                        {{ $travel->NoOfCountriesTravell }}
-                                    </option>
-                                    @endforeach
-                                    <!-- Add more categories as needed -->
-                                </select>
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label for="currentlyworkingfulltimejob">Are you currently working a fulltime job?<span
@@ -741,10 +688,16 @@ $countries = DB::table('countries')
                                     <!-- Add more categories as needed -->
                                 </select>
                             </div>
-                           
-                            <div class="col-md-6 mb-3">
-                                <label for="goodQuality">What are some good qualities of perfect {{$professionTitle}}?</label>
-                                <textarea id="goodQuality" name="goodQuality" class="form-control rounded">{{ old('goodQuality') }}</textarea>
+
+                            <!-- Container for the referred person's name input with a dotted border -->
+                            <div id="refer-details-container" style="display: none; border: 2px dotted gray; padding: 15px; margin-bottom: 20px;">
+                                <div class="row">
+                                    <!-- Referred Person Name Input -->
+                                    <div class="col-md-12 mb-3">
+                                        <label for="referred-person-name">Referred Person Name</label>
+                                        <input type="text" id="referred-person-name" name="referedPerson" class="form-control" disabled>
+                                    </div>
+                                </div>
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label for="biggestChallenge">What was the biggest challenge you faced and how did you
@@ -752,22 +705,19 @@ $countries = DB::table('countries')
                                 <textarea id="biggestChallenge" name="biggestChallenge" class="form-control rounded" required>{{ old('biggestChallenge') }}</textarea>
                             </div>
 
-                            <div class="col-md-6 mb-3">
-                                <label for="whatwillDo">A customer is asking the same question repeatedly: what will you
-                                    do?</label>
-                                <textarea id="whatwillDo" name="whatwillDo" class="form-control rounded">{{ old('whatwillDo') }}</textarea>
-                            </div>
                         </div>
                         <div class="col-12 text-center">
                             <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="previousStep('step4', 'step3')">Previous</a>
+                                onclick="previousStep('step3', 'step2')">Previous</a>
                             <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="nextStep('step4', 'step5')">Next</a>
+                                onclick="nextStep('step3', 'step4')">Next</a>
                         </div>
                     </div>
+                    <!-- Step 4 (Empty/Commented) -->
+                    <!-- <div id="step_skipped" class="step"></div> -->
 
                     <!--Bank Details -->
-                    <div id="step5"
+                    <div id="step4"
                         class="categorycontent step-4 sychics-join-form position-relative border px-4 pb-4 step">
                         <h2 class="py-3 text-center"><small class="font-weight-bold">{{ucfirst($professionTitle)}} Sign Up - Bank Details</small>
                         </h2>
@@ -833,14 +783,13 @@ $countries = DB::table('countries')
                         </div>
                         <div class="col-12 text-center">
                             <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="previousStep('step5', 'step4')">Previous</a>
-                            <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="nextStep('step5', 'step6')">Next</a>
+                                onclick="previousStep('step4', 'step3')">Previous</a>
+                            <button type="submit" class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2">Sign Up</button>
                         </div>
                     </div>
 
                     {{-- Step 6 --}}
-                    <div id="step6"
+                    <!-- <div id="ste"
                         class="categorycontent step-4 sychics-join-form position-relative border px-4 pb-4 step">
                         <h2 class="py-3 text-center"><small class="font-weight-bold">{{ucfirst($professionTitle)}} Sign Up - Step 5</small>
                         </h2>
@@ -960,16 +909,16 @@ $countries = DB::table('countries')
                                             </div>
                                         </div>
                                     </div>
-                                    <!-- Repeat similar structure for other days of the week -->
+                                     Repeat similar structure for other days of the week
                                 </div>
                             </div>
 
-                        </div>
-                        <div class="col-12 text-center">
+                        </div> -->
+                        <!-- <div class="col-12 text-center">
                             <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
                                 onclick="previousStep('step6', 'step5')">Previous</a>
                             <button class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2">Sign Up</button>
-                        </div>
+                        </div> -->
                     </div>
                 </form>
             </div>

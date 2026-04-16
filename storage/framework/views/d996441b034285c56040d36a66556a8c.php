@@ -51,12 +51,12 @@
 
                     <div class="mt-5">
                         <label for="puja_description" class="form-label">Puja Description <span class="text-danger">*</span></label>
-                        <textarea name="puja_description" id="puja_description" class="form-control w-full" rows="5" required placeholder="Enter puja description"><?php echo e(old('puja_description', @$groupPuja->puja_description)); ?></textarea>
+                        <textarea name="puja_description" id="puja_description" class="form-control w-full" rows="10" style="min-height: 200px;" required placeholder="Enter puja description"><?php echo e(old('puja_description', @$groupPuja->puja_description)); ?></textarea>
                     </div>
 
                     <div class="mt-5">
                         <label for="puja_benefits" class="form-label">Puja Benefits</label>
-                        <textarea name="puja_benefits" id="puja_benefits" class="form-control w-full" rows="4" placeholder="Enter puja benefits"><?php echo e(old('puja_benefits', @$groupPuja->puja_benefits)); ?></textarea>
+                        <textarea name="puja_benefits" id="puja_benefits" class="form-control w-full" rows="8" style="min-height: 150px;" placeholder="Enter puja benefits"><?php echo e(old('puja_benefits', @$groupPuja->puja_benefits)); ?></textarea>
                     </div>
 
                     <div class="mt-5">
@@ -94,6 +94,42 @@
                         </div>
                     <?php endif; ?>
 
+                    <!-- Puja Chadhava Section -->
+                    <div class="border border-gray-300 p-4 rounded mt-5">
+                        <h3 class="text-lg font-medium">Puja Chadhava (Offerings)</h3>
+                        <button type="button" id="add-chadhava" class="btn btn-outline-primary mt-3">+ Add Chadhava</button>
+
+                        <div id="puja-chadhavas" class="grid grid-cols-12 gap-6 mt-3">
+                            <?php if(isset($groupPuja) && count($groupPuja->chadhavas) > 0): ?>
+                                <?php $__currentLoopData = $groupPuja->chadhavas; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $index => $chadhava): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                    <div class="col-span-12 sm:col-span-6 relative border border-gray-300 p-4 rounded mt-3">
+                                        <h3 class="font-bold mb-2"> Chadhava <?php echo e($index + 1); ?> </h3>
+                                        <input type="hidden" name="chadhava_id[]" value="<?php echo e($chadhava->id); ?>">
+                                        
+                                        <label class="form-label">Name</label>
+                                        <input type="text" name="chadhava_name[]"
+                                            class="form-control w-full mb-2 border border-gray-300 p-2 rounded"
+                                            value="<?php echo e($chadhava->chadhava_name); ?>" placeholder="Enter chadhava name" required>
+
+                                        <label class="form-label">Price</label>
+                                        <input type="number" step="0.01" name="chadhava_price[]"
+                                            class="form-control w-full mb-2 border border-gray-300 p-2 rounded"
+                                            value="<?php echo e($chadhava->chadhava_price); ?>" placeholder="Enter price" required>
+
+                                        <label class="form-label">Current Image</label>
+                                        <?php if($chadhava->chadhava_image): ?>
+                                            <img src="<?php echo e(asset($chadhava->chadhava_image)); ?>" class="w-20 h-20 mb-2 rounded">
+                                        <?php endif; ?>
+                                        <input type="file" name="chadhava_image[]" class="form-control w-full border border-gray-300 p-2 rounded">
+
+                                        <button type="button"
+                                            class="absolute top-0 right-0 bg-red-500 text-danger border border-gray-800 rounded-full w-5 h-5 flex items-center justify-center cursor-pointer text-sm badge-button shadow-md remove-chadhava">×</button>
+                                    </div>
+                                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
                     <div class="mt-5">
                         <button type="submit" class="btn btn-primary"><?php echo e(isset($groupPuja) ? 'Update' : 'Submit'); ?></button>
                     </div>
@@ -106,11 +142,48 @@
 
 <?php $__env->startSection('script'); ?>
 <script>
-    <?php if($errors->any()): ?>
-        <?php $__currentLoopData = $errors->all(); $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $error): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-            toastr.error("<?php echo e($error); ?>");
-        <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
-    <?php endif; ?>
+        <?php if($errors->any()): ?>
+            <?php $__currentLoopData = $errors->all(); $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $error): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                toastr.error("<?php echo e($error); ?>");
+            <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+        <?php endif; ?>
+
+        // Chadhava dynamics
+        let chadhavaCount = <?php echo e(isset($groupPuja) ? count($groupPuja->chadhavas) : 0); ?>;
+        document.getElementById('add-chadhava').addEventListener('click', function () {
+            const container = document.getElementById('puja-chadhavas');
+            chadhavaCount++;
+
+            const newChadhava = document.createElement('div');
+            newChadhava.classList.add('col-span-12', 'sm:col-span-6', 'relative', 'border', 'border-gray-300', 'p-4', 'rounded', 'mt-3');
+
+            newChadhava.innerHTML = `
+                <h3 class="font-bold mb-2"> Chadhava ${chadhavaCount} </h3>
+                <input type="hidden" name="chadhava_id[]" value="">
+                
+                <label class="form-label">Name</label>
+                <input type="text" name="chadhava_name[]"
+                    class="form-control w-full mb-2 border border-gray-300 p-2 rounded"
+                    placeholder="Enter chadhava name" required>
+
+                <label class="form-label">Price</label>
+                <input type="number" step="0.01" name="chadhava_price[]"
+                    class="form-control w-full mb-2 border border-gray-300 p-2 rounded"
+                    placeholder="Enter price" required>
+
+                <label class="form-label">Image</label>
+                <input type="file" name="chadhava_image[]" class="form-control w-full border border-gray-300 p-2 rounded">
+
+                <button type="button"
+                    class="absolute top-0 right-0 bg-red-500 text-danger border border-gray-800 rounded-full w-5 h-5 flex items-center justify-center cursor-pointer text-sm badge-button shadow-md remove-chadhava">×</button>
+            `;
+
+            container.appendChild(newChadhava);
+        });
+
+        $(document).on('click', '.remove-chadhava', function() {
+            $(this).closest('.relative').remove();
+        });
 </script>
 <?php $__env->stopSection(); ?>
 

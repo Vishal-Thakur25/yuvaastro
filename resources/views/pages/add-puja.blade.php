@@ -149,7 +149,7 @@
                     <!-- Description (Full Width) -->
                     <div class="mt-5">
                         <label for="description" class="form-label">About Puja <span class="text-danger">*</span></label>
-                        <textarea name="description" id="description" class="form-control editor w-full" required
+                        <textarea name="description" id="description" class="form-control editor w-full" rows="10" style="min-height: 200px;" required
                             placeholder="Enter description">{{old('description',@$puja->long_description)}}</textarea>
                     </div>
                     <!-- Puja Benefits Section -->
@@ -170,12 +170,48 @@
                                             class="form-control w-full mb-2 border border-gray-300 p-2 rounded"
                                             value="{{ $ben['title'] ?? '' }}" placeholder="Enter benefit title" required>
 
-                                        <textarea name="benefit_description[]"
+                                        <textarea name="benefit_description[]" rows="5"
                                             class="form-control w-full border border-gray-300 p-2 rounded"
                                             placeholder="Enter benefit description" required>{{ $ben['description'] ?? '' }}</textarea>
 
                                         <button type="button"
                                             class="absolute top-0 right-0 bg-red-500 text-danger border border-gray-800 rounded-full w-5 h-5 flex items-center justify-center cursor-pointer text-sm badge-button shadow-md">×</button>
+                                    </div>
+                                @endforeach
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- Puja Chadhava Section -->
+                    <div class="border border-gray-300 p-4 rounded mt-5">
+                        <h3 class="text-lg font-medium">Puja Chadhava (Offerings)</h3>
+                        <button type="button" id="add-chadhava" class="btn btn-outline-primary mt-3">+ Add Chadhava</button>
+
+                        <div id="puja-chadhavas" class="grid grid-cols-12 gap-6 mt-3">
+                            @if(isset($puja) && count($puja->chadhavas) > 0)
+                                @foreach ($puja->chadhavas as $index => $chadhava)
+                                    <div class="col-span-12 sm:col-span-6 relative border border-gray-300 p-4 rounded mt-3">
+                                        <h3 class="font-bold mb-2"> Chadhava {{ $index + 1 }} </h3>
+                                        <input type="hidden" name="chadhava_id[]" value="{{ $chadhava->id }}">
+                                        
+                                        <label class="form-label">Name</label>
+                                        <input type="text" name="chadhava_name[]"
+                                            class="form-control w-full mb-2 border border-gray-300 p-2 rounded"
+                                            value="{{ $chadhava->chadhava_name }}" placeholder="Enter chadhava name" required>
+
+                                        <label class="form-label">Price</label>
+                                        <input type="number" step="0.01" name="chadhava_price[]"
+                                            class="form-control w-full mb-2 border border-gray-300 p-2 rounded"
+                                            value="{{ $chadhava->chadhava_price }}" placeholder="Enter price" required>
+
+                                        <label class="form-label">Current Image</label>
+                                        @if($chadhava->chadhava_image)
+                                            <img src="{{ asset($chadhava->chadhava_image) }}" class="w-20 h-20 mb-2 rounded">
+                                        @endif
+                                        <input type="file" name="chadhava_image[]" class="form-control w-full border border-gray-300 p-2 rounded">
+
+                                        <button type="button"
+                                            class="absolute top-0 right-0 bg-red-500 text-danger border border-gray-800 rounded-full w-5 h-5 flex items-center justify-center cursor-pointer text-sm badge-button shadow-md remove-chadhava">×</button>
                                     </div>
                                 @endforeach
                             @endif
@@ -309,8 +345,10 @@
             // Create textarea for benefit description
             const descriptionTextarea = document.createElement('textarea');
             descriptionTextarea.name = 'benefit_description[]';
+            descriptionTextarea.rows = 5;
             descriptionTextarea.classList.add('form-control', 'w-full', 'border', 'border-gray-300', 'p-2', 'rounded');
             descriptionTextarea.placeholder = 'Enter benefit description';
+            descriptionTextarea.required = true;
 
             // Create remove button (badge style)
             const removeButton = document.createElement('button');
@@ -339,6 +377,43 @@
             const value = num % 100;
             return num + (suffix[(value - 20) % 10] || suffix[value] || suffix[0]);
         }
+
+        // Chadhava dynamics
+        let chadhavaCount = {{ isset($puja) ? count($puja->chadhavas) : 0 }};
+        document.getElementById('add-chadhava').addEventListener('click', function () {
+            const container = document.getElementById('puja-chadhavas');
+            chadhavaCount++;
+
+            const newChadhava = document.createElement('div');
+            newChadhava.classList.add('col-span-12', 'sm:col-span-6', 'relative', 'border', 'border-gray-300', 'p-4', 'rounded', 'mt-3');
+
+            newChadhava.innerHTML = `
+                <h3 class="font-bold mb-2"> Chadhava ${chadhavaCount} </h3>
+                <input type="hidden" name="chadhava_id[]" value="">
+                
+                <label class="form-label">Name</label>
+                <input type="text" name="chadhava_name[]"
+                    class="form-control w-full mb-2 border border-gray-300 p-2 rounded"
+                    placeholder="Enter chadhava name" required>
+
+                <label class="form-label">Price</label>
+                <input type="number" step="0.01" name="chadhava_price[]"
+                    class="form-control w-full mb-2 border border-gray-300 p-2 rounded"
+                    placeholder="Enter price" required>
+
+                <label class="form-label">Image</label>
+                <input type="file" name="chadhava_image[]" class="form-control w-full border border-gray-300 p-2 rounded">
+
+                <button type="button"
+                    class="absolute top-0 right-0 bg-red-500 text-danger border border-gray-800 rounded-full w-5 h-5 flex items-center justify-center cursor-pointer text-sm badge-button shadow-md remove-chadhava">×</button>
+            `;
+
+            container.appendChild(newChadhava);
+        });
+
+        $(document).on('click', '.remove-chadhava', function() {
+            $(this).closest('.relative').remove();
+        });
     });
 
 </script>

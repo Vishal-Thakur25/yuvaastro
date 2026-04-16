@@ -13,15 +13,18 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
 use App\Http\Resources\RechargeAmountResource;
 use App\Service\ZwitchService;
+use App\Service\PayUmoneyService;
 
 
 class PaymentController extends Controller
 {
     protected $zwitchService;
+    protected $payUmoneyService;
 
-    public function __construct(ZwitchService $zwitchService)
+    public function __construct(ZwitchService $zwitchService, PayUmoneyService $payUmoneyService)
     {
         $this->zwitchService = $zwitchService;
+        $this->payUmoneyService = $payUmoneyService;
     }
 
     public function addPayment(Request $req)
@@ -75,6 +78,8 @@ class PaymentController extends Controller
 
             // If it's a Zwitch payment, generate the SDK token
             $sdkData = null;
+            $payuData = null;
+
             if ($req->payment_method == 'zwitch') {
                 $zwitchData = [
                     'amount'       => $paymentAmount,
@@ -106,6 +111,33 @@ class PaymentController extends Controller
                         'message' => $response['errorMessage'] ?? 'Failed to initiate Zwitch payment'
                     ], 400);
                 }
+            } elseif ($req->payment_method == 'payumoney') {
+                $payuRequestData = [
+                    'amounts'     => ['INR' => $paymentAmount],
+                    'order_id'    => 'ORDER_' . $payment->id . '_' . time(),
+                    'item_name'   => 'Wallet Recharge',
+                    'payer_name'  => $user->name,
+                    'payer_email' => $user->email,
+                    'payer_mobile' => $user->contactNo,
+                ];
+
+                // Set pay_id in session for PayUmoneyService
+                session(['pay_id' => $payment->id]);
+                
+                $response = $this->payUmoneyService->processPayUmoneyRequest($payuRequestData);
+                
+                if ($response['status'] == 'true' || $response['status'] === true) {
+                    $payuData = $response;
+                    $payment->update([
+                        'orderId'          => $payuRequestData['order_id'],
+                        'paymentMode'      => 'payumoney',
+                    ]);
+                } else {
+                    return response()->json([
+                        'status' => 400,
+                        'message' => 'Failed to initiate PayU payment'
+                    ], 400);
+                }
             }
 
             return response()->json([
@@ -113,7 +145,8 @@ class PaymentController extends Controller
                 'message' => 'Payment initiated',
                 'recordList' => $payment,
                 'url' => url('/') . "/payment?payid={$payment->id}",
-                'zwitch_sdk' => $sdkData
+                'zwitch_sdk' => $sdkData,
+                'payu_data' => $payuData
             ], 200);
 
         } catch (\Exception $e) {
@@ -190,76 +223,82 @@ class PaymentController extends Controller
                 'age_minutes' => $ageInMinutes,
             ]);
 
-            // Security checks: must be a real pending Zwitch payment, recent, belonging to this user
-            if ($ageInMinutes > 30) {
-                return response()->json([
-                    'status'  => 400,
-                    'message' => 'Verification window expired. Contact support with your payment reference.'
-                ], 400);
-            }
+            // Verification logic based on payment mode
+            if ($payment->paymentMode == 'zwitch_sdk') {
+                // Store the real payment_id from Zwitch (py_...) for records, but don't call their API
+                $update = ['paymentMode' => 'zwitch_sdk'];
+                if (!empty($paymentId) && !str_starts_with($paymentId, 'ZWITCH_')) {
+                    $update['paymentReference'] = $paymentId; // store the real py_... ID
+                }
+                $payment->update($update);
 
-            // Store the real payment_id from Zwitch (py_...) for records, but don't call their API
-            $update = ['paymentMode' => 'zwitch_sdk'];
-            if (!empty($paymentId) && !str_starts_with($paymentId, 'ZWITCH_')) {
-                $update['paymentReference'] = $paymentId; // store the real py_... ID
+                // Trust = SDK confirmed capture; proceed to credit wallet
+                $zwitchStatus = $req->status ?? 'captured';
+                if (in_array(strtolower($zwitchStatus), ['paid', 'captured', 'success'])) {
+                    $isVerified = true;
+                    $refId = $paymentId;
+                }
+            } elseif ($payment->paymentMode == 'payumoney') {
+                // For PayU, we expect status from app or server
+                $payuStatus = $req->status ?? 'failed';
+                if (strtolower($payuStatus) == 'success') {
+                    $isVerified = true;
+                    $refId = $paymentId;
+                }
+            } else {
+                // Default fallback/trust for other modes if status is specifically passed as success
+                if (strtolower($req->status ?? '') == 'success') {
+                    $isVerified = true;
+                    $refId = $paymentId;
+                }
             }
-            $payment->update($update);
-
-            // Trust = SDK confirmed capture; proceed to credit wallet
-            $response = ['status' => 'success', 'data' => ['status' => 'captured']];
             
-            if ($response['status'] == 'success') {
-                $zwitchData = $response['data'];
-                // Zwitch live mode returns 'paid'; sandbox may return 'captured' or 'success'
-                if (in_array(strtolower($zwitchData['status'] ?? ''), ['paid', 'captured', 'success'])) {
+            if ($isVerified) {
+                DB::beginTransaction();
+                try {
+                    // Update Payment Record
+                    $payment->update([
+                        'paymentStatus' => 'success',
+                        'paymentReference' => $refId,
+                        'orderId' => $req->order_id ?? $payment->orderId
+                    ]);
+
+                    // Update Wallet
+                    $inr_usd_conv_rate = DB::table('systemflag')->where('name', 'UsdtoInr')->select('value')->first();
                     
-                    DB::beginTransaction();
-                    try {
-                        // Update Payment Record
-                        $payment->update([
-                            'paymentStatus' => 'success',
-                            'paymentReference' => $req->payment_id,
-                            'paymentMode' => 'zwitch_sdk',
-                            'orderId' => $zwitchData['mtx'] ?? $payment->orderId
+                    $userWallet = UserWallet::where('userId', $user->id)->first();
+                    $creditAmount = $payment->amount + $payment->cashback_amount;
+                    
+                    if ($userWallet) {
+                        $userWallet->amount += $creditAmount;
+                        $userWallet->save();
+                    } else {
+                        UserWallet::create([
+                            'userId' => $user->id,
+                            'amount' => $creditAmount,
+                            'createdBy' => $user->id,
+                            'modifiedBy' => $user->id,
                         ]);
-
-                        // Update Wallet
-                        $inr_usd_conv_rate = DB::table('systemflag')->where('name', 'UsdtoInr')->select('value')->first();
-                        
-                        $userWallet = UserWallet::where('userId', $user->id)->first();
-                        $creditAmount = $payment->amount + $payment->cashback_amount;
-                        
-                        if ($userWallet) {
-                            $userWallet->amount += $creditAmount;
-                            $userWallet->save();
-                        } else {
-                            UserWallet::create([
-                                'userId' => $user->id,
-                                'amount' => $creditAmount,
-                                'createdBy' => $user->id,
-                                'modifiedBy' => $user->id,
-                            ]);
-                        }
-
-                        // Transaction Record
-                        if ($payment->cashback_amount > 0) {
-                            DB::table('wallettransaction')->insert([
-                                'userId' => $user->id,
-                                'amount' => $payment->cashback_amount,
-                                'isCredit' => true,
-                                'transactionType' => 'Cashback',
-                                'created_at' => Carbon::now(),
-                                'updated_at' => Carbon::now(),
-                                'inr_usd_conversion_rate' => $inr_usd_conv_rate->value,
-                            ]);
-                        }
-
-                        DB::commit();
-                        return response()->json(['status' => 200, 'message' => 'Payment verified successfully'], 200);
-                    } catch (\Exception $e) {
-                        DB::rollBack();
-                        throw $e;
                     }
+
+                    // Transaction Record
+                    if ($payment->cashback_amount > 0) {
+                        DB::table('wallettransaction')->insert([
+                            'userId' => $user->id,
+                            'amount' => $payment->cashback_amount,
+                            'isCredit' => true,
+                            'transactionType' => 'Cashback',
+                            'created_at' => Carbon::now(),
+                            'updated_at' => Carbon::now(),
+                            'inr_usd_conversion_rate' => $inr_usd_conv_rate->value,
+                        ]);
+                    }
+
+                    DB::commit();
+                    return response()->json(['status' => 200, 'message' => 'Payment verified successfully'], 200);
+                } catch (\Exception $e) {
+                    DB::rollBack();
+                    throw $e;
                 }
             }
 

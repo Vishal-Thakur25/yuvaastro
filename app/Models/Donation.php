@@ -12,6 +12,10 @@ class Donation extends Model
 
     protected $fillable = [
         'user_id',
+        'guest_name',
+        'guest_email',
+        'guest_mobile',
+        'is_public',
         'amount',
         'gst_percentage',
         'gst_amount',

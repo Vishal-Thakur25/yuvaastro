@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\PujaChadhava;
 use App\Helpers\StorageHelper;
 use App\Http\Controllers\Controller;
 use App\Models\GroupPuja;
@@ -107,7 +108,7 @@ class GroupPujaController extends Controller
                 $counter++;
             }
 
-            GroupPuja::create([
+            $newGroupPuja = GroupPuja::create([
                 'puja_name' => $request->puja_name,
                 'slug' => $slug,
                 'puja_description' => $request->puja_description,
@@ -122,6 +123,30 @@ class GroupPujaController extends Controller
                 'zoom_link' => $request->zoom_link,
                 'extra_images' => $extraImagePaths,
             ]);
+
+            // Handle Chadhava
+            if ($request->has('chadhava_name')) {
+                foreach ($request->chadhava_name as $index => $name) {
+                    if ($name) {
+                        $chadhavaImagePath = null;
+                        if ($request->hasFile("chadhava_image.$index")) {
+                            $file = $request->file("chadhava_image.$index");
+                            $imageContent = file_get_contents($file->getRealPath());
+                            $extension = $file->getClientOriginalExtension() ?? 'png';
+                            $imageName = 'chadhava_' . time() . rand() . '.' . $extension;
+                            $chadhavaImagePath = StorageHelper::uploadToActiveStorage($imageContent, $imageName, 'group_puja_images');
+                        }
+
+                        PujaChadhava::create([
+                            'group_puja_id' => $newGroupPuja->id,
+                            'chadhava_name' => $name,
+                            'chadhava_price' => $request->chadhava_price[$index] ?? 0,
+                            'chadhava_image' => $chadhavaImagePath,
+                            'isActive' => 1,
+                        ]);
+                    }
+                }
+            }
 
             return redirect()->route('group-puja-list')->with('success', 'Group Puja added successfully!');
         } catch (Exception $e) {
@@ -219,6 +244,38 @@ class GroupPujaController extends Controller
                 'zoom_link' => $request->zoom_link,
                 'extra_images' => $extraImagePaths,
             ]);
+
+            // Sync Chadhava
+            $submittedIds = $request->chadhava_id ?? [];
+            PujaChadhava::where('group_puja_id', $groupPuja->id)->whereNotIn('id', $submittedIds)->delete();
+
+            if ($request->has('chadhava_name')) {
+                foreach ($request->chadhava_name as $index => $name) {
+                    if ($name) {
+                        $chadhavaId = $request->chadhava_id[$index] ?? null;
+                        $chadhavaData = [
+                            'group_puja_id' => $groupPuja->id,
+                            'chadhava_name' => $name,
+                            'chadhava_price' => $request->chadhava_price[$index] ?? 0,
+                            'isActive' => 1,
+                        ];
+
+                        if ($request->hasFile("chadhava_image.$index")) {
+                            $file = $request->file("chadhava_image.$index");
+                            $imageContent = file_get_contents($file->getRealPath());
+                            $extension = $file->getClientOriginalExtension() ?? 'png';
+                            $imageName = 'chadhava_' . time() . rand() . '.' . $extension;
+                            $chadhavaData['chadhava_image'] = StorageHelper::uploadToActiveStorage($imageContent, $imageName, 'group_puja_images');
+                        }
+
+                        if ($chadhavaId) {
+                            PujaChadhava::where('id', $chadhavaId)->update($chadhavaData);
+                        } else {
+                            PujaChadhava::create($chadhavaData);
+                        }
+                    }
+                }
+            }
 
             return redirect()->route('group-puja-list')->with('success', 'Group Puja updated successfully!');
         } catch (Exception $e) {

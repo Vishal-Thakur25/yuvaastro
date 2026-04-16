@@ -46,6 +46,7 @@
                         <th class="text-center whitespace-nowrap">Amount</th>
                         <th class="text-center whitespace-nowrap">Order Date</th>
                         <th class="text-center whitespace-nowrap">Order Status</th>
+                        <th class="text-center whitespace-nowrap">Shipping</th>
                         <th class="text-center whitespace-nowrap">Order Address</th>
                     </tr>
                 </thead>
@@ -82,6 +83,25 @@
                                     'text-green' => $request->orderStatus == 'Confirmed',
                                     'text-red' => $request->orderStatus == 'Pending',
                                 ])>{{ $request->orderStatus }}</span>
+                            </td>
+                            <td class="text-center">
+                                @if ($request->shiprocket_order_id)
+                                    <div class="flex justify-center items-center gap-2">
+                                        @if ($request->awb_code)
+                                            <button onclick="trackOrder('{{ $request->id }}')" class="btn btn-sm btn-primary py-1 px-2" title="Track Order">
+                                                <i data-lucide="map-pin" class="w-4 h-4"></i>
+                                            </button>
+                                        @endif
+                                        @if ($request->shiprocket_shipment_id)
+                                            <a href="{{ route('download-shiprocket-label', ['id' => $request->id]) }}" class="btn btn-sm btn-secondary py-1 px-2" title="Download Label" target="_blank">
+                                                <i data-lucide="download" class="w-4 h-4"></i>
+                                            </a>
+                                        @endif
+                                    </div>
+                                    <div class="text-xs text-slate-500 mt-1">ID: {{ $request->shiprocket_order_id }}</div>
+                                @else
+                                    <span class="text-slate-400 text-xs text-center d-block">Not Integrated</span>
+                                @endif
                             </td>
                             <td class="text-center">
                                 {{ $request->flatNo }},{{ $request->landmark }},{{ $request->city }},{{ $request->state }},{{ $request->country }}-{{ $request->pincode }}
@@ -149,8 +169,25 @@
             </div>
         </div>
     @endif
-    <!-- BEGIN: Delete Confirmation Modal -->
-    <!-- END: Delete Confirmation Modal -->
+    <!-- BEGIN: Tracking Modal -->
+    <div id="tracking-modal" class="modal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="font-medium text-base mr-auto">Shipment Tracking</h2>
+                    <a data-tw-dismiss="modal" href="javascript:;"><i data-lucide="x" class="w-8 h-8 text-slate-400"></i></a>
+                </div>
+                <div class="modal-body p-5">
+                    <div id="tracking-content">
+                        <div class="flex justify-center items-center p-5">
+                            <div class="loader-inner">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- END: Tracking Modal -->
 @endsection
 @section('script')
     <script type="text/javascript">
@@ -212,6 +249,62 @@
                 });
             });
         });
+
+        function trackOrder(id) {
+            const el = document.querySelector("#tracking-modal");
+            const modal = tailwind.Modal.getOrCreateInstance(el);
+            modal.show();
+            $('#tracking-content').html('<div class="flex justify-center items-center p-5"><div class="loader-inner">Loading Tracking Info...</div></div>');
+
+            $.ajax({
+                url: "{{ url('track-shiprocket-order') }}/" + id,
+                method: 'GET',
+                success: function(response) {
+                    if (response.success) {
+                        let tracking = response.data;
+                        let html = '';
+                        if (tracking && tracking.tracking_data && tracking.tracking_data.shipment_track && tracking.tracking_data.shipment_track.length > 0) {
+                            let track = tracking.tracking_data.shipment_track[0];
+                            html = `
+                                <div class="p-2">
+                                    <div class="flex items-center mb-4">
+                                        <div class="font-bold text-lg text-primary mr-2">AWB: ${track.awb_code}</div>
+                                        <div class="badge badge-primary px-2 py-1">${track.current_status}</div>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-4 mb-4">
+                                        <div><strong>Courier:</strong> ${track.courier_name}</div>
+                                        <div><strong>Origin:</strong> ${track.pickup_date || '--'}</div>
+                                        <div><strong>Destination:</strong> ${track.delivered_date || '--'}</div>
+                                        <div><strong>Expected:</strong> ${track.edd || '--'}</div>
+                                    </div>
+                                    <div class="border-t pt-4">
+                                        <h3 class="font-bold mb-2">Tracking History</h3>
+                                        <div class="relative pl-6 border-l-2 border-slate-200 ml-2">
+                                            ${track.activities.map(act => `
+                                                <div class="mb-4 relative">
+                                                    <div class="absolute -left-[1.65rem] top-1 w-3 h-3 rounded-full bg-primary"></div>
+                                                    <div class="font-bold text-sm">${act.date}</div>
+                                                    <div class="text-slate-600">${act.activity}</div>
+                                                    <div class="text-xs text-slate-400">${act.location}</div>
+                                                </div>
+                                            `).join('')}
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        } else {
+                            html = '<div class="alert alert-warning">No tracking information available for this AWB yet.</div>';
+                        }
+                        $('#tracking-content').html(html);
+                    } else {
+                        $('#tracking-content').html('<div class="alert alert-danger">' + response.message + '</div>');
+                    }
+                },
+                error: function() {
+                    $('#tracking-content').html('<div class="alert alert-danger">Failed to fetch tracking details.</div>');
+                }
+            });
+        }
     </script>
     <script>
         $(window).on('load', function() {

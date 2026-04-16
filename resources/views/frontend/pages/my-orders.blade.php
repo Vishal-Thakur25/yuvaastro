@@ -325,6 +325,9 @@
                                         Status
                                     </th>
                                     <th class="font-weight-semi-bold text-center">
+                                        Tracking
+                                    </th>
+                                    <th class="font-weight-semi-bold text-center">
                                         Date
                                     </th>
                                     <th class="font-weight-semi-bold text-center">
@@ -368,6 +371,18 @@
                                         @else
                                             <td><span class="status-pill success">{{$orderdata['orderStatus']}}</span></td>
                                         @endif
+                                        <td>
+                                            @if(!empty($orderdata['awb_code']))
+                                                <div class="d-flex flex-column align-items-center">
+                                                    <a href="https://shiprocket.co/tracking/{{$orderdata['awb_code']}}" target="_blank" class="btn btn-sm btn-info text-white mb-1" style="border-radius: 20px; font-size: 11px;">
+                                                        <i class="fa-solid fa-truck-fast mr-1"></i> Track
+                                                    </a>
+                                                    <span class="text-muted" style="font-size: 10px;">{{$orderdata['awb_code']}}</span>
+                                                </div>
+                                            @else
+                                                <span class="text-muted small">--</span>
+                                            @endif
+                                        </td>
                                        <td class="order-date">{{ \Carbon\Carbon::parse($orderdata['created_at'])->format('d-m-Y h:i a') }}</td>
 
                                         <td>

@@ -45,6 +45,12 @@ $configData = configItem();
             @elseif (!empty($pendingAstromallOrder['message']))
                 <p class="mt-3 text-warning font-weight-bold">{{ $pendingAstromallOrder['message'] }}</p>
             @endif
+
+            @if (!empty($pendingPujaOrder['success']))
+                <p class="mt-3 text-success font-weight-bold">Your booking has been confirmed successfully.</p>
+            @elseif (!empty($pendingPujaOrder['message']))
+                <p class="mt-3 text-warning font-weight-bold">{{ $pendingPujaOrder['message'] }}</p>
+            @endif
             <!-- /Thanks message -->
             <p>You will be redirected in <span id="countdown">5</span> seconds...</p>
             <!-- URL for back to checkout form -->

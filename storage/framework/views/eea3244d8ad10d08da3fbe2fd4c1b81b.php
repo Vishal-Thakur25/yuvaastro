@@ -90,8 +90,46 @@
         </div>
     </div>
 </div>
-
-<style>
+ 
+ <!-- Guest Info Modal -->
+ <div class="modal fade" id="guestInfoModal" tabindex="-1" aria-labelledby="guestInfoModalLabel" aria-hidden="true">
+     <div class="modal-dialog modal-dialog-centered">
+         <div class="modal-content border-0 shadow-lg" style="border-radius: 24px;">
+             <div class="modal-header border-0 pb-0">
+                 <h4 class="modal-title fw-bold" id="guestInfoModalLabel" style="color: var(--theme-purple-dark);">Personal Details</h4>
+                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+             </div>
+             <div class="modal-body p-4">
+                 <p class="text-muted small mb-4">Please provide your details to proceed with the donation.</p>
+                 <form id="guestInfoForm">
+                     <div class="mb-3">
+                         <label class="form-label small fw-bold text-muted">FULL NAME</label>
+                         <input type="text" id="guestName" class="form-control rounded-3" placeholder="Enter your name" required>
+                     </div>
+                     <div class="row">
+                         <div class="col-md-6 mb-3">
+                             <label class="form-label small fw-bold text-muted">MOBILE NUMBER</label>
+                             <input type="tel" id="guestMobile" class="form-control rounded-3" placeholder="Mobile" required>
+                         </div>
+                         <div class="col-md-6 mb-3">
+                             <label class="form-label small fw-bold text-muted">EMAIL ADDRESS</label>
+                             <input type="email" id="guestEmail" class="form-control rounded-3" placeholder="Email" required>
+                         </div>
+                     </div>
+                     <div class="form-check form-switch mb-4 mt-2">
+                         <input class="form-check-input" type="checkbox" id="isPublic" checked>
+                         <label class="form-check-label small" for="isPublic">Display my name on the website</label>
+                     </div>
+                     <button type="button" onclick="submitGuestDonation()" class="btn btn-purple-lg w-100 py-3 rounded-pill fw-bold shadow-md">
+                         Proceed to Pay
+                     </button>
+                 </form>
+             </div>
+         </div>
+     </div>
+ </div>
+ 
+ <style>
     :root {
         --theme-purple: #2d1a4e;
         --theme-purple-dark: #2d1a4e;
@@ -191,6 +229,14 @@
 <?php $__env->stopSection(); ?>
 
 <?php $__env->startSection('scripts'); ?>
+<?php
+    $configData = configItem();
+    $isZwitchTest = getArrayItem($configData, 'payments.gateway_configuration.zwitch.testMode', []);
+    $zwitchScriptUrl = $isZwitchTest ? "https://sandbox-payments.open.money/layer" : "https://payments.open.money/layer";
+    $logo = DB::table('systemflag')->where('name', 'AdminLogo')->select('value')->first();
+    $adminLogo = $logo && $logo->value ? url($logo->value) : '';
+?>
+<script src="<?php echo e($zwitchScriptUrl); ?>"></script>
 <script>
     let selectedAmount = 0;
     const gstPercent = <?php echo e(systemflag('donation_gst_percentage') ?: 0); ?>;
@@ -246,6 +292,40 @@
             return;
         }
 
+        <?php if(!authcheck()): ?>
+            $('#guestInfoModal').modal('show');
+            return;
+        <?php endif; ?>
+
+        processPayment({
+            amount: amount
+        });
+    }
+
+    function submitGuestDonation() {
+        const amount = parseFloat(document.getElementById('customAmount').value);
+        const name = document.getElementById('guestName').value;
+        const mobile = document.getElementById('guestMobile').value;
+        const email = document.getElementById('guestEmail').value;
+        const isPublic = document.getElementById('isPublic').checked ? 1 : 0;
+
+        if (!name || !mobile || !email) {
+            alert('Please fill all required fields.');
+            return;
+        }
+
+        $('#guestInfoModal').modal('hide');
+
+        processPayment({
+            amount: amount,
+            guest_name: name,
+            guest_mobile: mobile,
+            guest_email: email,
+            is_public: isPublic
+        });
+    }
+
+    function processPayment(data) {
         const proceedBtn = document.getElementById('proceedBtn');
         proceedBtn.disabled = true;
         proceedBtn.innerHTML = '<span class="spinner-border spinner-border-sm mr-2"></span>Processing...';
@@ -255,13 +335,39 @@
             type: 'POST',
             data: {
                 _token: "<?php echo e(csrf_token()); ?>",
-                amount: amount
+                ...data
             },
             success: function(response) {
-                if (response.success && response.redirect) {
-                    window.location.href = response.redirect;
+                if (response.success) {
+                    // Check if Zwitch direct checkout is available
+                    if (response.active_gateway === 'zwitch' && response.zwitch_data) {
+                        const zw = response.zwitch_data;
+                        Layer.checkout({
+                            token: zw.payment_token,
+                            accesskey: zw.access_key,
+                            theme: {
+                                logo: "<?php echo e($adminLogo); ?>",
+                                color: "#2d1a4e",
+                                error_color: "#ff2b2b"
+                            }
+                        }, function(layerResponse) {
+                            if (layerResponse.status === "captured" || layerResponse.status === "success") {
+                                window.location.href = "<?php echo e(route('payment-response')); ?>?paymentOption=zwitch&payment_id=" + layerResponse.payment_id + "&status=success&order_id=" + zw.order_id + "&pay_id=" + zw.pay_id + "&amount=" + zw.amount + "&logtoken=<?php echo e(session('token')); ?>";
+                            } else if (layerResponse.status === "failed") {
+                                window.location.href = "<?php echo e(route('payment-response')); ?>?paymentOption=zwitch&payment_id=" + layerResponse.payment_id + "&status=failed&order_id=" + zw.order_id + "&pay_id=" + zw.pay_id + "&amount=" + zw.amount + "&logtoken=<?php echo e(session('token')); ?>";
+                            } else if (layerResponse.status === "cancelled") {
+                                resetBtn();
+                                alert('Payment was cancelled.');
+                            }
+                        });
+                    } else if (response.redirect) {
+                        window.location.href = response.redirect;
+                    } else {
+                        alert(response.message || 'Something went wrong. Please try again.');
+                        resetBtn();
+                    }
                 } else {
-                    alert('Something went wrong. Please try again.');
+                    alert(response.message || 'Something went wrong. Please try again.');
                     resetBtn();
                 }
             },

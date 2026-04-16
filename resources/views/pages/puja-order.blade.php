@@ -52,6 +52,7 @@
                         <th class="text-center whitespace-nowrap">Puja</th>
                         <th>Puja Images</th>
                         <th class="text-center whitespace-nowrap">Package</th>
+                        <th class="text-center whitespace-nowrap">Chadhava</th>
                         <th class="text-center whitespace-nowrap">Price</th>
                         <th class="text-center whitespace-nowrap">Order Date</th>
                         <th class="text-center whitespace-nowrap">Puja Date</th>
@@ -128,6 +129,15 @@
                                         </div>
                                 </td>
                                 <td class="text-center">{{$order->package_name}}</td>
+                                <td class="text-center">
+                                    @if(!empty($order->selected_chadhava))
+                                        @foreach($order->selected_chadhava as $chadhava)
+                                            <div class="whitespace-nowrap">{{ $chadhava['name'] }} ({{ $currency->value }}{{ $chadhava['price'] }})</div>
+                                        @endforeach
+                                    @else
+                                        --
+                                    @endif
+                                </td>
                                 <td class="text-center">{{$currency->value}} {{number_format($order->order_total_price,2)}}</td>
                                 <td class="text-center">
                                     {{ $order->created_at ? date('d-m-Y h:i a', strtotime($order->created_at)) : '--' }}

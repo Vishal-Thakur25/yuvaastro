@@ -18,7 +18,10 @@ class AstromallProductController extends Controller
     public function getAstromallProduct(Request $req)
     {
         try {
-            $astromallProduct = AstromallProduct::query();
+            $astromallProduct = AstromallProduct::query()->where(function($q) {
+                $q->where('isDelete', '=', 0)
+                  ->orWhereNull('isDelete');
+            });
             if ($req->productCategoryId) {
                 $astromallProduct->where('productCategoryId', '=', $req->productCategoryId);
             }
@@ -165,7 +168,10 @@ class AstromallProductController extends Controller
     {
         try {
 
-            $product = AstromallProduct::query();
+            $product = AstromallProduct::query()->where(function($q) {
+                $q->where('isDelete', '=', 0)
+                  ->orWhereNull('isDelete');
+            });
             if ($req->productCategoryId) {
                 $product = $product->where('productCategoryId', '=', $req->productCategoryId);
                 if ($req->searchString) {
