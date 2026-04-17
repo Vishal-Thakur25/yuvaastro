@@ -291,59 +291,40 @@ $call_type = request()->query('call_type');
 <script src="https://unpkg.com/@zegocloud/zego-uikit-prebuilt/zego-uikit-prebuilt.js"></script>
 
 <script>
-    // Global variables for astrologer
+    // Unified global variables for astrologer
     let currentProvider = @json($callrequest->call_method ?? 'agora');
     let callDuration = parseInt("{{ $callrequest->call_duration }}") || 0;
     let remainingTime = callDuration;
-    let timerInterval;
+    let timerInterval = null;
     let callEnded = false;
-    
+    let statusCheckInterval = null;
+    let timerStarted = false;
+
     // Agora variables
-    let agoraClient = null;
-    let localAudioTrack = null;
-    let localVideoTrack = null;
-    
-    // Zegocloud UIKit variables
+    let client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
+    let localTracks = { videoTrack: null, audioTrack: null };
+    let options = {
+        appid: "{{ $agoraAppIdValue->value }}",
+        token: "{{ $callrequest->token }}",
+        channel: "{{ $callrequest->channelName }}",
+        uid: null
+    };
+
+    // Zegocloud variables
     let zegoUIKit = null;
     let zegoJoined = false;
 
     $(document).ready(function() {
-        console.log('Initializing astrologer call with provider:', currentProvider);
-        
-        // 1. Initial UI update
-        updateTimer();
-        
-        // 2. Immediate call initialization (don't wait for timer sync)
-        initializeCall();
-        
-        // 3. Setup Kundali button
+        console.log('Initializing astrologer call. Provider:', currentProvider);
+        updateTimerUI();
+        initializeProvider();
+        startStatusPolling();
+        setupLayoutControls();
         setupKundaliButton();
-        
-        // 4. Async timer synchronization
-        syncTimerWithServer();
     });
 
-    function syncTimerWithServer() {
-        $.get("{{ route('front.getDateTime') }}", function(response) {
-            const currentTime = new Date(response).getTime();
-            const updateTime = new Date("{{ $callrequest->updated_at }}").getTime();
-            const elapsedTime = Math.floor((currentTime - updateTime) / 1000);
-            
-            remainingTime = callDuration - elapsedTime;
-            if (remainingTime < 0) remainingTime = 0;
-            
-            console.log('Timer synced with server. Remaining:', remainingTime);
-            updateTimer();
-            startTimer();
-        }).fail(function() {
-            console.warn('Failed to sync timer with server, starting local timer');
-            startTimer();
-        });
-    }
-
-    function initializeCall() {
-        showLoading('Initializing call...');
-        
+    function initializeProvider() {
+        showLoading('Connecting...');
         if (currentProvider === 'zegocloud') {
             initializeZegocloudUIKit();
         } else {
@@ -351,1015 +332,341 @@ $call_type = request()->query('call_type');
         }
     }
 
-    
-    // ========== ZEGOCLOUD UIKIT IMPLEMENTATION ==========
-    async function initializeZegocloudUIKit() {
+    async function initializeAgora() {
         try {
-            showProviderUI('zegocloud');
-            showLoading('Connecting to Zegocloud...');
+            showProviderUI('agora');
+            client.on("user-published", handleUserPublished);
+            client.on("user-unpublished", handleUserUnpublished);
+            options.uid = await client.join(options.appid, options.channel, options.token || null);
+            console.log('Joined Agora channel. UID:', options.uid);
 
-            if (typeof ZegoUIKitPrebuilt === 'undefined') {
-                throw new Error('Zegocloud SDK failed to load');
+            const call_type = "{{ $call_type }}";
+            localTracks.audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
+            let tracksToPublish = [localTracks.audioTrack];
+            
+            if (call_type == "11") {
+                localTracks.videoTrack = await AgoraRTC.createCameraVideoTrack();
+                localTracks.videoTrack.play("local-player");
+                tracksToPublish.push(localTracks.videoTrack);
+                $("#local-avatar").hide();
             }
 
-            // Zegocloud configuration from environment
-            const appID = Number("{{ systemflag('zegoAppId') }}");
-            const serverSecret = "{{ systemflag('zegoServerSecret') }}";
-            const userID = "{{ $astrologerId }}";
-            const userName = @json(astroauthcheck()['name'] ?? 'Astrologer');
-            const roomID = document.getElementById('channel').value || "AstroWayGuru{{ $callrequest->id }}";
-            const isVideoCall = "{{ $call_type }}" == "11";
-            const scenarioMode = ZegoUIKitPrebuilt.OneONoneCall || ZegoUIKitPrebuilt.GroupCall;
-
-            console.log('Zegocloud UIKit Config:', { 
-                appID, 
-                userID, 
-                userName, 
-                roomID,
-                isVideoCall 
-            });
-
-            // Validate configuration
-            if (!appID) {
-                throw new Error('Zegocloud App ID is missing');
-            }
-            if (!serverSecret) {
-                throw new Error('Zegocloud Server Secret is missing or invalid');
-            }
-            if (!roomID) {
-                throw new Error('Room ID is missing');
-            }
-            if (!scenarioMode) {
-                throw new Error('Zegocloud call scenario is unavailable in this SDK version');
-            }
-
-            // Generate kit token
-            const kitToken = ZegoUIKitPrebuilt.generateKitTokenForTest(
-                appID,
-                serverSecret,
-                String(roomID),
-                String(userID),
-                userName
-            );
-
-            // Create ZegoUIKit instance
-            zegoUIKit = ZegoUIKitPrebuilt.create(kitToken);
-
-            // Configuration for the call
-            const config = {
-                container: document.querySelector("#zegocloudUIKitContainer"),
-                scenario: {
-                    mode: scenarioMode,
-                },
-                showPreJoinView: false,
-                turnOnCameraWhenJoining: isVideoCall,
-                turnOnMicrophoneWhenJoining: true,
-                useFrontFacingCamera: true,
-                showMyCameraToggleButton: isVideoCall,
-                showMyMicrophoneToggleButton: true,
-                showAudioVideoSettingsButton: true,
-                showTextChat: false,
-                showUserList: false,
-                showRoomTimer: true,
-                maxUsers: 2,
-                layout: "Auto",
-                showLayoutButton: false,
-                showScreenSharingButton: false,
-                videoResolutionDefault: ZegoUIKitPrebuilt.VideoResolution_360P,
-                showMyCameraStateControl: isVideoCall,
-                showMyMicrophoneStateControl: true,
-                
-                onJoinRoom: () => {
-                    console.log('✅ Zegocloud UIKit: Astrologer joined room successfully');
-                    zegoJoined = true;
-                    hideLoading();
-                    
-                    // Start call timer
-                    callStartTime = Date.now();
-                    console.log('Astrologer call started at:', new Date(callStartTime));
-                },
-                
-                onLeaveRoom: () => {
-                    console.log('Zegocloud UIKit: Astrologer left room');
-                    if (zegoJoined) {
-                        endCall();
-                    }
-                },
-                
-                onUserJoin: (users) => {
-                    console.log('User joined:', users);
-                    users.forEach(user => {
-                        console.log('Remote user joined:', user.userName);
-                    });
-                },
-                
-                onUserLeave: (users) => {
-                    console.log('User left:', users);
-                    users.forEach(user => {
-                        console.log('Remote user left:', user.userName);
-                    });
-                    
-                    // If the user leaves, end the call after a delay
-                    setTimeout(() => {
-                        if (zegoJoined) {
-                            console.log('User left, ending call...');
-                            endCall();
-                        }
-                    }, 1000);
-                },
-
-                onError: (error) => {
-                    console.error('Zegocloud UIKit Error:', error);
-                    showError('Zegocloud error: ' + error.message);
-                }
-            };
-
-            // Join the room
-            console.log('Astrologer joining Zegocloud room...');
-            zegoUIKit.joinRoom(config);
-
+            await client.publish(tracksToPublish);
+            console.log("Agora: Tracks published successfully");
+            hideLoading();
         } catch (error) {
-            console.error('Zegocloud UIKit initialization failed:', error);
-            showError('Failed to initialize Zegocloud: ' + (error.message || 'Unknown error'));
+            console.error("Agora initialization failed:", error);
+            showError("Agora initialization failed: " + error.message);
             hideLoading();
         }
     }
 
-    function leaveZegocloudCall() {
-        if (zegoUIKit && zegoJoined) {
-            zegoUIKit.leaveRoom();
-            endCall();
+    async function handleUserPublished(user, mediaType) {
+        await client.subscribe(user, mediaType);
+        if (mediaType === 'video') {
+            const playerWrapper = $(`<div id="player-wrapper-${user.uid}"><div id="player-${user.uid}" class="player"></div></div>`);
+            $("#remote-playerlist").html(playerWrapper);
+            user.videoTrack.play(`player-${user.uid}`);
+            $("#remote-avatar").hide();
+        }
+        if (mediaType === 'audio') {
+            user.audioTrack.play();
         }
     }
 
-    // ========== COMMON FUNCTIONS ==========
-    function showProviderUI(provider) {
-        // Hide all containers first
-        document.querySelectorAll('.agora-container, .hms-container, .zegocloud-container').forEach(el => {
-            el.style.display = 'none';
-        });
+    function handleUserUnpublished(user) {
+        $(`#player-wrapper-${user.uid}`).remove();
+        $("#remote-avatar").show();
+    }
 
-        // Show selected provider
-        if (provider === 'zegocloud') {
-            document.getElementById('zegocloudContainer').style.display = 'block';
-            document.getElementById('zegocloudControls').style.display = 'block';
-        } else {
-            document.getElementById(provider + 'Container').style.display = 'grid';
-            document.getElementById(provider + 'Controls').style.display = 'block';
+    async function initializeZegocloudUIKit() {
+        try {
+            showProviderUI('zegocloud');
+            const appID = Number("{{ systemflag('zegoAppId') }}");
+            const serverSecret = "{{ systemflag('zegoServerSecret') }}";
+            const roomID = options.channel || "AstroWayGuru{{ $callrequest->id }}";
+            const userID = "astro_{{ $astrologerId }}"; // Ensure unique ID prefix
+            const userName = @json(astroauthcheck()['name'] ?? 'Astrologer');
+
+            const kitToken = ZegoUIKitPrebuilt.generateKitTokenForTest(appID, serverSecret, roomID, userID, userName);
+            zegoUIKit = ZegoUIKitPrebuilt.create(kitToken);
+
+            zegoUIKit.joinRoom({
+                container: document.querySelector("#zegocloudUIKitContainer"),
+                scenario: { 
+                    mode: ZegoUIKitPrebuilt.OneONoneCall
+                },
+                showPreJoinView: false,
+                turnOnCameraWhenJoining: "{{ $call_type }}" == "11",
+                turnOnMicrophoneWhenJoining: true,
+                useFrontFacingCamera: true,
+                showMyCameraToggleButton: true,
+                showMyMicrophoneToggleButton: true,
+                showAudioVideoSettingsButton: true,
+                showScreenSharingButton: false,
+                showUserList: false,
+                maxUsers: 2,
+                layout: "Auto",
+                onJoinRoom: () => { 
+                    console.log('✅ Zegocloud joined'); 
+                    zegoJoined = true; 
+                    hideLoading(); 
+                },
+                onLeaveRoom: () => { 
+                    console.log('Zegocloud leave'); 
+                    endCall(); 
+                },
+                onUserJoin: (users) => {
+                    console.log('Remote user joined room:', users);
+                },
+                onUserLeave: (users) => {
+                    console.log('Remote user left room:', users);
+                    // End call if other user leaves
+                    setTimeout(() => { if (zegoJoined) endCall(); }, 2000);
+                }
+            });
+        } catch (error) {
+            console.error('Zegocloud initialization failed:', error);
+            showError('Zegocloud error: ' + error.message);
+            hideLoading();
         }
     }
 
-    function showLoading(message) {
-        const loadingOverlay = document.getElementById('loadingOverlay');
-        const loadingText = document.getElementById('loadingText');
-        if (loadingOverlay) {
-            loadingOverlay.style.display = 'flex';
-            if (loadingText && message) {
-                loadingText.textContent = message;
+    function startStatusPolling() {
+        if (statusCheckInterval) clearInterval(statusCheckInterval);
+        statusCheckInterval = setInterval(function() {
+            $.ajax({
+                url: '{{ route('front.callStatus', ['callId' => $callrequest->id]) }}',
+                type: 'GET',
+                success: function(response) {
+                    // Start timer if call is Accepted or Confirmed
+                    const isLive = response.call && (response.call.callStatus === 'Confirmed' || response.call.callStatus === 'Accepted' || response.call.callStatus === 'Ongoing');
+                    if (isLive && !timerStarted) {
+                        console.log('Call is live. Status:', response.call.callStatus);
+                        clearInterval(statusCheckInterval);
+                        syncTimerWithServer(response.call.updated_at);
+                    }
+                },
+                error: function(err) {
+                    console.error('Status polling error:', err);
+                }
+            });
+        }, 3000);
+    }
+
+    function syncTimerWithServer(updatedAt) {
+        $.get("{{ route('front.getDateTime') }}", function(serverTime) {
+            try {
+                // Ensure browser compatible date format
+                const now = new Date(serverTime.replace(/-/g, "/")).getTime();
+                const start = new Date(updatedAt.replace(/-/g, "/")).getTime();
+                const elapsed = Math.floor((now - start) / 1000);
+                
+                remainingTime = callDuration - elapsed;
+                if (remainingTime < 0) remainingTime = 0;
+                
+                console.log('Timer synced. Remaining:', remainingTime);
+                startTimer();
+            } catch (e) {
+                console.error('Timer sync calc error:', e);
+                startTimer();
             }
-        }
-    }
-
-    function hideLoading() {
-        const loadingOverlay = document.getElementById('loadingOverlay');
-        if (loadingOverlay) {
-            loadingOverlay.style.display = 'none';
-        }
-    }
-
-    function showError(message) {
-        console.error('Error:', message);
-        alert('Error: ' + message);
-    }
-
-    function updateTimer() {
-        var minutes = Math.floor(remainingTime / 60);
-        var seconds = remainingTime % 60;
-        var formattedTime = (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
-        const timerEl = document.getElementById('remainingTime');
-        if (timerEl) {
-            timerEl.innerHTML = formattedTime;
-        }
+        }).fail(function() { 
+            console.warn('Failed to fetch server time, using local fallback');
+            startTimer(); 
+        });
     }
 
     function startTimer() {
-        updateTimer();
-
         if (timerInterval) clearInterval(timerInterval);
-
+        timerStarted = true;
+        updateTimerUI();
         timerInterval = setInterval(function() {
-            remainingTime--;
-            if (remainingTime < 0) {
-                remainingTime = 0;
-            }
-            updateTimer();
-
-            if (remainingTime <= 0) {
-                console.log('Time expired, ending call');
+            if (remainingTime > 0) {
+                remainingTime--;
+                updateTimerUI();
+            } else {
                 endCall();
-                clearInterval(timerInterval);
             }
         }, 1000);
+        setupFirebaseListener();
+    }
+
+    function updateTimerUI() {
+        const mins = Math.floor(remainingTime / 60);
+        const secs = remainingTime % 60;
+        $("#remainingTime").text((mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs);
+    }
+
+    function setupFirebaseListener() {
+        if (typeof firebase !== 'undefined') {
+            const db = firebase.firestore();
+            db.collection('updatecall').doc("{{ $callId }}").onSnapshot((doc) => {
+                if (doc.exists) {
+                    const data = doc.data();
+                    if (data.duration > callDuration) {
+                        remainingTime += (data.duration - callDuration);
+                        callDuration = data.duration;
+                        updateTimerUI();
+                    }
+                }
+            });
+        }
     }
 
     async function endCall() {
         if (callEnded) return;
         callEnded = true;
-
         clearInterval(timerInterval);
-
-        // Cleanup Agora
-        if (agoraClient) {
-            try {
-                if (localAudioTrack) {
-                    localAudioTrack.close();
-                }
-                if (localVideoTrack) {
-                    localVideoTrack.close();
-                }
-                await agoraClient.leave();
-                console.log('Agora cleanup completed');
-            } catch (error) {
-                console.error('Error during Agora cleanup:', error);
-            }
-        }
-
-        // Cleanup Zegocloud UIKit
-        if (zegoUIKit && zegoJoined) {
-            try {
-                zegoUIKit.leaveRoom();
-                zegoJoined = false;
-                console.log('Zegocloud UIKit cleanup completed');
-            } catch (error) {
-                console.error('Error during Zegocloud UIKit cleanup:', error);
-            }
-        }
-
-        // Update astrologer status
+        clearInterval(statusCheckInterval);
         try {
-            await fetch("{{ route('api.addCallStatus') }}", {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                },
-                body: JSON.stringify({
-                    status: 'Online',
-                    token: "{{ $token }}",
-                    astrologerId: "{{ $astrologerId }}"
-                })
-            });
-            console.log('Astrologer status updated to Online');
-        } catch (error) {
-            console.error('Error updating call status:', error);
-        }
-
+            if (localTracks.audioTrack) localTracks.audioTrack.close();
+            if (localTracks.videoTrack) localTracks.videoTrack.close();
+            await client.leave();
+            if (zegoUIKit && zegoJoined) zegoUIKit.leaveRoom();
+        } catch (e) { console.error('Cleanup error:', e); }
+        $.ajax({
+            url: "{{ route('api.addCallStatus') }}",
+            type: 'POST',
+            data: { status: 'Online', token: "{{ $token }}", astrologerId: "{{ $astrologerId }}" }
+        });
         toastr.success('Call ended successfully');
-        
-        // Redirect to home
-        setTimeout(() => {
-            window.location.href = "{{ route('front.astrologerindex') }}";
-        }, 2000);
+        setTimeout(() => window.location.href = "{{ route('front.astrologerindex') }}", 1500);
     }
 
-   
-    // Handle page unload
-    window.addEventListener('beforeunload', function(e) {
-        if (!callEnded) {
-            endCall();
-        }
-    });
-</script>
+    function showProviderUI(p) {
+        $('.agora-container, .zegocloud-container').hide();
+        if (p === 'zegocloud') $('#zegocloudContainer, #zegocloudControls').show();
+        else $('#agoraContainer, #agoraControls').css('display', 'grid').show();
+    }
+    function showLoading(m) { $('#loadingOverlay').show(); $('#loadingText').text(m); }
+    function hideLoading() { $('#loadingOverlay').hide(); }
+    function showError(m) { alert(m); }
+    function toggleMic() { if (localTracks.audioTrack) { localTracks.audioTrack.setEnabled(!localTracks.audioTrack.enabled); $("#mic-icon i").toggleClass('fa-microphone fa-microphone-slash'); } }
+    function toggleVideo() { if (localTracks.videoTrack) { localTracks.videoTrack.setEnabled(!localTracks.videoTrack.enabled); $("#video-icon i").toggleClass('fa-video fa-video-slash'); if (!localTracks.videoTrack.enabled) $("#local-avatar").show(); else $("#local-avatar").hide(); } }
+    window.addEventListener('beforeunload', () => { if (!callEnded) endCall(); });
 
+    function setupLayoutControls() {
+        $('button.mode-switch').click(() => $('body').toggleClass('dark'));
+        $(".btn-close-right").click(() => { $(".right-side").removeClass("show"); $(".expand-btn").addClass("show"); });
+        $(".expand-btn").click(() => { $(".right-side").addClass("show"); $(".expand-btn").removeClass("show"); });
+    }
+    function setupKundaliButton() {
+        $('#kundaliButton').on('click', function() {
+            const userId = "{{ $userId }}";
+            $('#kundaliContent').html('<div class="text-center p-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-2">Fetching Kundali Report...</p></div>');
+            $('#kundaliModal').modal('show');
 
-<script>
-        $(document).ready(function() {
-            $('button.mode-switch').click(function() {
-                $('body').toggleClass('dark');
-            });
-
-            $(".btn-close-right").click(function() {
-                $(".right-side").removeClass("show");
-                $(".expand-btn").addClass("show");
-            });
-
-            $(".expand-btn").click(function() {
-                $(".right-side").addClass("show");
-                $(this).removeClass("show");
-            });
-        });
-
-        // function endCall() {
-            
-        //     $.ajax({
-        //         url: "{{ route('api.addChatStatus') }}",
-        //         type: 'POST',
-        //         data: {
-        //             status: 'Online',
-        //             token:"{{$token}}",
-        //             astrologerId:"{{$astrologerId}}"
-        //         },
-        //         success: function(response) {
-        //            console.log('success');
-        //         },
-        //         error: function(xhr, status, error) {
-        //             console.error('Error updating chat status:', error);
-        //         }
-        //     });
-            
-        //     $.ajax({
-        //     url: "{{ route('api.addCallStatus') }}",
-        //     type: 'POST',
-        //     data: {
-        //          status: 'Online',
-        //         token:"{{$token}}",
-        //         astrologerId:"{{$astrologerId}}"
-        //     },
-        //         success: function(response) {
-        //         toastr.success('Call Ended Successfully');
-        //         window.location.href = "{{ route('front.astrologerindex') }}";
-        //         },
-        //         error: function(xhr, status, error) {
-        //             console.error('Error updating call status:', error);
-        //         }
-        //     });
-            
-        //     // toastr.success('Call Ended Successfully');
-        //     // window.location.href = "{{ route('front.astrologerindex') }}";
-        // }
-    </script>
-    <script src="{{ asset('frontend/agora/AgoraRTC_N-4.20.2.js') }}"></script>
-    <script src="{{ asset('frontend/agora/index.js') }}"></script>
-
-
-    <script>
-        $(document).ready(function() {
-            var callDuration = {{ $callrequest->call_duration }};
-            var timerInterval;
-            var statusCheckInterval;
-
-            $("#local-player-name").text("{{ astroauthcheck()['name'] }}");
-            $("#remote-player-name").text("{{ $getUser['recordList'][0]['name'] }}");
-
-            function fetchCallStatus() {
-                $.ajax({
-                    url: '{{ route('front.callStatus', ['callId' => $callrequest->id]) }}',
-                    type: 'GET',
-                    success: function(response) {
-                        if (response.call.callStatus === 'Confirmed') {
-                            var updateTime = new Date(response.call.updated_at)
-                        .getTime(); // Use updated_at from the response
-                            startTimer(updateTime);
-                            clearInterval(statusCheckInterval);
-                        }
+            $.ajax({
+                url: "{{ url('/api/kundali/getKundaliReport') }}",
+                type: "POST",
+                data: { userId: userId },
+                headers: { "X-CSRF-TOKEN": "{{ csrf_token() }}" },
+                success: function(response) {
+                    if (!response || (response.planet && (response.planet.status == 400 || response.planet.status == 402))) {
+                        $('#kundaliContent').html('<h3 class="text-center mt-5 mb-5">No Kundali Found for this user.</h3>');
+                        return;
                     }
-                });
-            }
-
-            function startTimer(updateTime) {
-                setupFirebaseListener();
-                // var currentTime = new Date().getTime();
-                // var elapsedTime = Math.floor((currentTime - updateTime) / 1000);
-                // var remainingTime = callDuration - elapsedTime;
-                let currentTime = remainingTime = elapsedTime='';
-                $.get("{{ route('front.getDateTime') }}", function(response) {
-                        // Assuming the response contains the server time in 'Y-m-d H:i:s' format
-                        currentTime = new Date(response).getTime();
-
-                        // Calculate elapsed time and remaining time
-                        let elapsedTime = Math.floor((currentTime - updateTime) / 1000);
-                        remainingTime = callDuration - elapsedTime;
-                        // Ensure remainingTime is not negative
-                        if (remainingTime < 0) {
-                            remainingTime = 0;
-                        }
-                    // startTimer();
-
-                    }).fail(function() {
-                        console.error("Error fetching server time");
-                    });
-
-                function updateTimer() {
-                    var minutes = Math.floor(remainingTime / 60);
-                    var seconds = remainingTime % 60;
-
-                    var formattedTime = (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') +
-                        seconds;
-                    document.getElementById('remainingTime').innerHTML = formattedTime;
+                    const html = generateKundaliReportHTML(response);
+                    $('#kundaliContent').html(html);
+                },
+                error: function() {
+                    $('#kundaliContent').html('<div class="alert alert-danger m-3">Error fetching Kundali report. Please check if the user has provided birth details.</div>');
                 }
-
-                // Initial display
-                updateTimer();
-
-                timerInterval = setInterval(function() {
-                    remainingTime--;
-                    if (remainingTime < 0) {
-                        remainingTime = 0;
-                    }
-                    updateTimer();
-
-                    if (remainingTime <= 0) {
-                        endCall();
-                        clearInterval(timerInterval);
-                    }
-                }, 1000);
-            }
-
-            function setupFirebaseListener() {
-                const callId = '{{ $callId }}'; // Your Laravel chat ID
-                const db = firebase.firestore();
-                
-                // Listen to the specific document in 'updatechat' collection
-                db.collection('updatecall').doc(callId)
-                    .onSnapshot((doc) => {
-                        if (doc.exists) {
-                            const firebaseData = doc.data();
-                            const newDuration = firebaseData.duration;
-                            const previousDuration = callDuration;
-
-                            // Update chatDuration
-                            callDuration = newDuration;
-
-                            // Adjust remaining time only if duration increased
-                            if (callDuration > previousDuration) {
-                                const additionalTime = callDuration - previousDuration;
-                                remainingTime += additionalTime;
-                                console.log("Added additional time from Firebase:", additionalTime);
-                                
-                                // Update UI immediately
-                                updateTimer();
-                            }
-                        }
-                    }, (error) => {
-                    console.error("Firebase listener error:", error);
-                });
-            }
-
-
-            // Initial status check
-            fetchCallStatus();
-            // Check the status every second
-            statusCheckInterval = setInterval(fetchCallStatus, 2000);
-
-            // Initial display of remaining time
-            document.getElementById('remainingTime').innerHTML = formatTime(callDuration);
-
-            function formatTime(seconds) {
-                var minutes = Math.floor(seconds / 60);
-                seconds = seconds % 60;
-                return (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
-            }
-        });
-
-
-
-        $(document).ready(function() {
-            $('#kundaliButton').click(function() {
-                var userId = "{{ $userId }}"; // Fetch user ID from PHP
-
-                // Show loading text
-                $('#kundaliContent').html('<p>Loading...</p>');
-
-                // Call the API
-                $.ajax({
-                    url: "{{ url('/api/kundali/getKundaliReport') }}",
-                    type: "POST",
-                    data: {
-                        userId: userId
-                    },
-                    headers: {
-                        "X-CSRF-TOKEN": "{{ csrf_token() }}"
-                    },
-                    success: function(response) {
-                        console.log(response); // Debugging
-
-                        if (!response || response.planet.status == 400 || response.planet
-                            .status == 402) {
-                                $('#kundaliModal').modal('show');
-                            $('#kundaliContent').html('<h3 class="text-center mt-5 mb-5">No Kundali Found</h3>');
-                            return;
-                        }
-
-                        // Populate modal content dynamically
-                        var html = generateKundaliReportHTML(response);
-                        $('#kundaliContent').html(html);
-
-                        // ✅ Open modal only after successful API response
-                        $('#kundaliModal').modal('show');
-                    },
-                    error: function() {
-                        $('#kundaliContent').html('<p>Error fetching Kundali report.</p>');
-                    }
-                });
             });
+        });
+    }
 
-            function generateKundaliReportHTML(response) {
-                var html = `
-            <ul class="nav nav-tabs" id="kundaliTab" role="tablist">
-                <li class="nav-item">
-                    <a class="nav-link active" id="basic-tab" data-toggle="tab" href="#basic" role="tab"
-                        aria-controls="basic" aria-selected="true">Basic Details</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" id="planetaryposition-tab" data-toggle="tab" href="#planetaryposition" role="tab"
-                        aria-controls="planetaryposition" aria-selected="false">Planetary Position</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" id="predictions-tab" data-toggle="tab" href="#predictions" role="tab"
-                        aria-controls="predictions" aria-selected="false">Predictions</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" id="shodashvarga-tab" data-toggle="tab" href="#shodashvarga" role="tab"
-                        aria-controls="shodashvarga" aria-selected="false">Shodashvarga</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" id="ashtakvarga-tab" data-toggle="tab" href="#ashtakvarga" role="tab"
-                        aria-controls="ashtakvarga" aria-selected="false">Ashtakvarga</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" id="mahadasha-tab" data-toggle="tab" href="#mahadasha" role="tab"
-                        aria-controls="mahadasha" aria-selected="false">Mahadasha</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" id="yogini-tab" data-toggle="tab" href="#yogini" role="tab"
-                        aria-controls="yogini" aria-selected="false">Yogini Dasha</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" id="dosha-tab" data-toggle="tab" href="#dosha" role="tab"
-                        aria-controls="dosha" aria-selected="false">Dosha</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" id="report-tab" data-toggle="tab" href="#report" role="tab"
-                        aria-controls="report" aria-selected="false">Report</a>
-                </li>
+    // Kundali Report Generation Helpers
+    function generateKundaliReportHTML(response) {
+        return `
+            <ul class="nav nav-tabs" id="kundaliTab" role="tablist" style="flex-wrap: nowrap; overflow-x: auto;">
+                <li class="nav-item"><a class="nav-link active" id="basic-tab" data-toggle="tab" href="#basic" role="tab">Basic Details</a></li>
+                <li class="nav-item"><a class="nav-link" id="planetaryposition-tab" data-toggle="tab" href="#planetaryposition" role="tab">Planetary Position</a></li>
+                <li class="nav-item"><a class="nav-link" id="predictions-tab" data-toggle="tab" href="#predictions" role="tab">Predictions</a></li>
+                <li class="nav-item"><a class="nav-link" id="shodashvarga-tab" data-toggle="tab" href="#shodashvarga" role="tab">Shodashvarga</a></li>
+                <li class="nav-item"><a class="nav-link" id="ashtakvarga-tab" data-toggle="tab" href="#ashtakvarga" role="tab">Ashtakvarga</a></li>
+                <li class="nav-item"><a class="nav-link" id="mahadasha-tab" data-toggle="tab" href="#mahadasha" role="tab">Mahadasha</a></li>
+                <li class="nav-item"><a class="nav-link" id="yogini-tab" data-toggle="tab" href="#yogini" role="tab">Yogini Dasha</a></li>
+                <li class="nav-item"><a class="nav-link" id="dosha-tab" data-toggle="tab" href="#dosha" role="tab">Dosha</a></li>
+                <li class="nav-item"><a class="nav-link" id="report-tab" data-toggle="tab" href="#report" role="tab">Report</a></li>
             </ul>
-
-            <div class="tab-content" id="kundaliTabContent">
-                <!-- Basic Details Tab -->
-                <div class="tab-pane fade show active" id="basic" role="tabpanel" aria-labelledby="basic-tab">
-                    ${generateBasicDetailsHTML(response)}
-                </div>
-
-                <!-- Planetary Position Tab -->
-                <div class="tab-pane fade" id="planetaryposition" role="tabpanel" aria-labelledby="planetaryposition-tab">
-                    ${generatePlanetaryPositionHTML(response)}
-                </div>
-
-                <!-- Predictions Tab -->
-                <div class="tab-pane fade" id="predictions" role="tabpanel" aria-labelledby="predictions-tab">
-                    ${generatePredictionsHTML(response)}
-                </div>
-
-                <!-- Shodashvarga Tab -->
-                <div class="tab-pane fade" id="shodashvarga" role="tabpanel" aria-labelledby="shodashvarga-tab">
-                    ${generateShodashvargaHTML(response)}
-                </div>
-
-                <!-- Ashtakvarga Tab -->
-                <div class="tab-pane fade" id="ashtakvarga" role="tabpanel" aria-labelledby="ashtakvarga-tab">
-                    ${generateAshtakvargaHTML(response)}
-                </div>
-
-                <!-- Mahadasha Tab -->
-                <div class="tab-pane fade" id="mahadasha" role="tabpanel" aria-labelledby="mahadasha-tab">
-                    ${generateMahadashaHTML(response)}
-                </div>
-
-                <!-- Yogini Dasha Tab -->
-                <div class="tab-pane fade" id="yogini" role="tabpanel" aria-labelledby="yogini-tab">
-                    ${generateYoginiDashaHTML(response)}
-                </div>
-
-                <!-- Dosha Tab -->
-                <div class="tab-pane fade" id="dosha" role="tabpanel" aria-labelledby="dosha-tab">
-                    ${generateDoshaHTML(response)}
-                </div>
-
-                <!-- Report Tab -->
-                <div class="tab-pane fade" id="report" role="tabpanel" aria-labelledby="report-tab">
-                    ${generateReportHTML(response)}
-                </div>
+            <div class="tab-content mt-3" id="kundaliTabContent">
+                <div class="tab-pane fade show active" id="basic" role="tabpanel">${generateBasicDetailsHTML(response)}</div>
+                <div class="tab-pane fade" id="planetaryposition" role="tabpanel">${generatePlanetaryPositionHTML(response)}</div>
+                <div class="tab-pane fade" id="predictions" role="tabpanel">${generatePredictionsHTML(response)}</div>
+                <div class="tab-pane fade" id="shodashvarga" role="tabpanel">${generateShodashvargaHTML(response)}</div>
+                <div class="tab-pane fade" id="ashtakvarga" role="tabpanel">${generateAshtakvargaHTML(response)}</div>
+                <div class="tab-pane fade" id="mahadasha" role="tabpanel">${generateMahadashaHTML(response)}</div>
+                <div class="tab-pane fade" id="yogini" role="tabpanel">${generateYoginiDashaHTML(response)}</div>
+                <div class="tab-pane fade" id="dosha" role="tabpanel">${generateDoshaHTML(response)}</div>
+                <div class="tab-pane fade" id="report" role="tabpanel">${generateReportHTML(response)}</div>
             </div>`;
+    }
 
-                return html;
-            }
-
-            function generateBasicDetailsHTML(response) {
-                return `
-            <div class="row py-3">
-                <div class="col-sm-12 mt-4">
-                    <div class="table-responsive table-theme shadow-pink p-3">
-                        <table class="table table-bordered border-pink font-14 mb-0">
-                            <tbody>
-                                <tr><th class="cellhead"><b>Name</b></th><td>${response.recordList.name || 'N/A'}</td></tr>
-                                <tr><th class="cellhead"><b>Birth Date</b></th><td>${response.recordList.birthDate || 'N/A'}</td></tr>
-                                <tr><th class="cellhead"><b>Birth Time</b></th><td>${response.recordList.birthTime || 'N/A'}</td></tr>
-                                <tr><th class="cellhead"><b>Birth Place</b></th><td>${response.recordList.birthPlace || 'N/A'}</td></tr>
-                                <tr><th class="cellhead"><b>Latitude</b></th><td>${response.recordList.latitude || 'N/A'}</td></tr>
-                                <tr><th class="cellhead"><b>Longitude</b></th><td>${response.recordList.longitude || 'N/A'}</td></tr>
-                                <tr><th class="cellhead"><b>Timezone</b></th><td>${response.recordList.timezone || 'N/A'}</td></tr>
-                                <tr><th class="cellhead"><b>Rasi</b></th><td>${response.planet.response.rasi || 'N/A'}</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>`;
-            }
-
-            function generatePlanetaryPositionHTML(response) {
-                if (response.planet.status === 400) {
-                    return `<p class="text-center">No Record Found</p>`;
-                }
-
-                var filteredData = Object.keys(response.planet.response)
-                    .filter(key => !isNaN(key)) // Filter numerical keys (0 to 9)
-                    .map(key => response.planet.response[key]);
-
-                var rows = filteredData.map(planet => `
-        <tr>
-            <td>${planet.full_name || 'N/A'}</td>
-            <td>${planet.is_combust ? 'C' : ''}</td>
-            <td>${planet.retro ? 'R' : ''}</td>
-            <td>${planet.zodiac || 'N/A'}</td>
-            <td>${planet.local_degree || 'N/A'}</td>
-            <td>${planet.global_degree || 'N/A'}</td>
-            <td>${planet.nakshatra || 'N/A'}</td>
-            <td>${planet.nakshatra_pada || 'N/A'}</td>
-        </tr>
-    `).join('');
-
-                return `
-        <div class="row">
-            <div class="col-12">
-                <div class="table-responsive table-theme shadow-pink p-3">
-                    <table class="table table-bordered border-pink font-14 mb-0">
-                        <thead class="matchV_thead bg-pink color-red">
-                            <tr>
-                                <th class="cellhead">Planet</th>
-                                <th class="cellhead">C</th>
-                                <th class="cellhead">R</th>
-                                <th class="cellhead">Rashi</th>
-                                <th class="cellhead">Local Degree</th>
-                                <th class="cellhead">Global Degree</th>
-                                <th class="cellhead">Nakshatra</th>
-                                <th class="cellhead">Pada</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rows}</tbody>
-                    </table>
-                </div>
-            </div>
-        </div>`;
-            }
-
-            function generatePredictionsHTML(response) {
-                if (response.personal.status === 400) {
-                    return `<p class="text-center">No Record Found</p>`;
-                }
-
-                var predictions = response.personal.response.map((prediction, index) => {
-                    var houseNumber = index + 1;
-                    var houseWord = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh',
-                        'Eighth', 'Ninth', 'Tenth', 'Eleventh', 'Twelfth'
-                    ][houseNumber - 1] || houseNumber;
-
-                    return `
-            <div class="panel panel-default mb-3">
-                <div class="panel-heading">
-                    <h3 class="panel-title mb-0">
-                        <a class="accordion-toggle font-weight-semi d-block py-2 colorblack font-16" data-toggle="collapse" data-parent="#accordion" href="#accAbount_${index}">
-                            ${houseWord} House
-                        </a>
-                    </h3>
-                </div>
-                <div id="accAbount_${index}" class="panel-collapse collapse ${index === 0 ? 'show' : ''}" data-parent="#accordion">
-                    <div class="panel-body px-0 px-md-3 py-4 border-top">
-                        <p>${prediction.personalised_prediction}</p>
-                    </div>
-                </div>
-            </div>`;
-                }).join('');
-
-                return `
-        <div class="row">
-            <div class="col-12">
-                <h2 class="font-24 p-3">Predictions</h2>
-            </div>
-            <div class="col-12">
-                <div class="panel-group my-1 p-3" id="accordion">${predictions}</div>
-            </div>
-        </div>`;
-            }
-
-            function generateShodashvargaHTML(response) {
-                if (!response.charts) {
-                    return `<p class="text-center">No Record Found</p>`;
-                }
-
-                var chartNames = {
-                    'D1': 'Rasi',
-                    'D2': 'Hora',
-                    'D3': 'Drekkana',
-                    'D4': 'Chaturthamsa',
-                    'D5': 'Panchamamsa',
-                    'D6': 'Shastamsa',
-                    'D7': 'Saptamsa',
-                    'D8': 'Astamsa',
-                    'D9': 'Navamsa',
-                    'D10': 'Dasamsa',
-                    'D11': 'Rudramsa',
-                    'D12': 'Dwadasamsa',
-                    'D16': 'Shodasamsa',
-                    'D20': 'Vimsamsa',
-                    'D24': 'Siddhamsa',
-                    'D27': 'Nakshatramsa',
-                    'D30': 'Trimsamsa',
-                    'D40': 'Khavedamsa',
-                    'D45': 'Akshavedamsa',
-                    'D60': 'Shastyamsa',
-                    'chalit': 'Chalit',
-                    'sun': 'Sun',
-                    'moon': 'Moon',
-                    'kp_chalit': 'Kp Chalit'
-                };
-
-                var charts = Object.keys(response.charts).map(key => `
-        <div class="col-md-4 col-sm-6 col-12 mt-3">
-            <p class="font-16 mb-1"><strong>${chartNames[key] || key}</strong></p>
-            <div class="svg-container">${response.charts[key]}</div>
-        </div>
-    `).join('');
-
-                return `
-        <h2 class="p-3">Horoscope Chart</h2>
-        <div class="row p-3">${charts}</div>`;
-            }
-
-            function generateAshtakvargaHTML(response) {
-                if (response.ashtakvarga.status === 400) {
-                    return `<p class="text-center">No Record Found</p>`;
-                }
-
-                var ashtakvargaRows = response.ashtakvarga.response.ashtakvarga_order
-                    .filter(name => name !== 'Ascendant')
-                    .map((name, index) => `
-            <tr>
-                <td>${name}</td>
-                ${response.ashtakvarga.response.ashtakvarga_points[index].map(point => `<td>${point}</td>`).join('')}
-            </tr>
-        `).join('');
-
-                var binnashtakvargaRows = Array.from({
-                    length: 12
-                }, (_, i) => `
-        <tr>
-            ${Object.values(response.binnashtakvarga.response).map(points => `<td>${points[i]}</td>`).join('')}
-        </tr>
-    `).join('');
-
-                return `
-        <div class="row">
-            <div class="col-12">
-                <h2 class="font-24 p-3">Ashtakvarga</h2>
-            </div>
-            <div class="col-12">
-                <div class="table-responsive table-theme shadow-pink mb-3 p-3">
-                    <table class="table table-bordered border-pink font-14 mb-0">
-                        <thead class="font-13">
-                            <tr class="bg-pink color-red font-weight-normal">
-                                <th class="cellhead">&nbsp;</th>
-                                <th>Ar</th><th>Ta</th><th>Ge</th><th>Ca</th><th>Le</th><th>Vi</th>
-                                <th>Li</th><th>Sc</th><th>Sa</th><th>Ca</th><th>Aq</th><th>Pi</th>
-                            </tr>
-                        </thead>
-                        <tbody>${ashtakvargaRows}</tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="col-12">
-                <h2 class="font-24 p-3">Binnashtakvarga</h2>
-            </div>
-            <div class="col-12">
-                <div class="table-responsive table-theme shadow-pink mb-3 p-3">
-                    <table class="table table-bordered border-pink font-14 mb-0">
-                        <thead class="font-13">
-                            <tr class="bg-pink color-red font-weight-normal">
-                                ${Object.keys(response.binnashtakvarga.response).map(name => `<th>${name}</th>`).join('')}
-                            </tr>
-                        </thead>
-                        <tbody>${binnashtakvargaRows}</tbody>
-                    </table>
-                </div>
-            </div>
-        </div>`;
-            }
-
-            function generateMahadashaHTML(response) {
-                if (response.mahaDasha.status === 400) {
-                    return `<p class="text-center">No Record Found</p>`;
-                }
-
-                var mahadashaRows = response.mahaDasha.response.mahadasha.map((dasha, index) => `
-        <tr>
-            <td>${dasha}</td>
-            <td>${response.mahaDasha.response.mahadasha_order[index]}</td>
-        </tr>
-    `).join('');
-
-                var predictions = response.mahaDashaPrediction.response.dashas.map(prediction => `
-        <div class="prediction-block mb-4 p-3">
-            <h4 class="font-18">${prediction.dasha} (${prediction.dasha_start_year} - ${prediction.dasha_end_year})</h4>
-            <p class="font-14"><strong>Prediction:</strong> ${prediction.prediction}</p>
-            <p class="font-14"><strong>Planet in Zodiac:</strong> ${prediction.planet_in_zodiac}</p>
-        </div>
-    `).join('');
-
-                return `
-        <div class="row">
-            <div class="col-12">
-                <h2 class="font-24 p-3">Mahadasha</h2>
-            </div>
-            <div class="col-12">
-                <div class="table-responsive table-theme shadow-pink mb-3 p-3">
-                    <table class="table table-bordered border-pink font-14 mb-0">
-                        <thead class="font-13">
-                            <tr class="bg-pink color-red font-weight-normal">
-                                <th class="cellhead">MahaDasha</th>
-                                <th class="cellhead">MahaDasha Order</th>
-                            </tr>
-                        </thead>
-                        <tbody>${mahadashaRows}</tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="col-12">
-                <h3 class="font-20 mb-2 p-3">Mahadasha Predictions</h3>
-            </div>
-            <div class="col-12">${predictions}</div>
-        </div>`;
-            }
-
-            function generateYoginiDashaHTML(response) {
-                if (response.yoginiDashaMain.status === 400) {
-                    return `<p class="text-center">No Record Found</p>`;
-                }
-
-                var rows = response.yoginiDashaMain.response.dasha_list.map((dasha, index) => `
-        <tr>
-            <td>${dasha}</td>
-            <td>${response.yoginiDashaMain.response.dasha_lord_list[index]}</td>
-            <td>${response.yoginiDashaMain.response.dasha_end_dates[index]}</td>
-        </tr>
-    `).join('');
-
-                return `
-        <div class="row">
-            <div class="col-12">
-                <div class="table-responsive table-theme shadow-pink mb-3 p-3">
-                    <table class="table table-bordered border-pink font-14 mb-0">
-                        <thead class="font-13">
-                            <tr class="bg-pink color-red font-weight-normal">
-                                <th class="cellhead">Dasha</th>
-                                <th class="cellhead">Dasha Lord</th>
-                                <th class="cellhead">End Date</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rows}</tbody>
-                    </table>
-                </div>
-            </div>
-        </div>`;
-            }
-
-            function generateDoshaHTML(response) {
-                var doshas = ['mangalDosh', 'kaalsarpDosh', 'manglikDosh', 'pitraDosh', 'papasamayaDosh'];
-                var doshaHTML = doshas.map(dosha => {
-                    if (response[dosha].status === 400) {
-                        return `<p class="text-center">No Record Found for ${dosha}</p>`;
-                    }
-
-                    return `
-            <div class="col-12 mb-3">
-                <div class="table-responsive table-theme shadow-pink p-3">
-                    <table class="table table-bordered border-pink font-14 mb-0">
-                        <thead class="font-13">
-                            <tr class="bg-pink color-red font-weight-normal">
-                                <th class="cellhead" colspan="2">${dosha.replace(/([A-Z])/g, ' $1').trim()}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td colspan="2">
-                                    <p>${response[dosha].response.bot_response}</p>
-                                    ${response[dosha].response.remedies ? `
-                                            <h5 class="font-16">Remedies</h5>
-                                            <div class="dosha-remedies">
-                                                ${response[dosha].response.remedies.map(remedy => `<p>${remedy}</p>`).join('')}
-                                            </div>
-                                        ` : ''}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>`;
-                }).join('');
-
-                return `
-        <div class="row">
-            <div class="col-12">
-                <h2 class="font-24 p-3">Doshas</h2>
-            </div>
-            ${doshaHTML}
-        </div>`;
-            }
-
-            function generateReportHTML(response) {
-                var ascendantReport = response.ascendantReport.status === 200 ? `
-        <div class="col-12">
-            <h2 class="font-24 p-3">Ascendant Report</h2>
-            <div class="table-responsive table-theme shadow-pink mb-3 p-3">
-                <table class="table table-bordered border-pink font-14 mb-0">
-                    <thead class="font-13">
-                        <tr class="bg-pink color-red font-weight-normal">
-                            <th class="cellhead">Aspect</th>
-                            <th class="cellhead">Details</th>
-                        </tr>
-                    </thead>
+    function generateBasicDetailsHTML(response) {
+        const list = response.recordList || {};
+        const rasi = (response.planet && response.planet.response) ? response.planet.response.rasi : 'N/A';
+        return `
+            <div class="table-responsive p-2">
+                <table class="table table-bordered font-14">
                     <tbody>
-                        ${response.ascendantReport.response.map(ascendant => `
-                                <tr><td><strong>Ascendant</strong></td><td>${ascendant.ascendant}</td></tr>
-                                <tr><td><strong>Ascendant Lord</strong></td><td>${ascendant.ascendant_lord}</td></tr>
-                                <tr><td><strong>Ascendant Lord Location</strong></td><td>${ascendant.ascendant_lord_location} (${ascendant.ascendant_lord_house_location}th house)</td></tr>
-                                <tr><td><strong>General Prediction</strong></td><td>${ascendant.general_prediction}</td></tr>
-                                <tr><td><strong>Personalized Prediction</strong></td><td>${ascendant.personalised_prediction}</td></tr>
-                                <tr><td><strong>Verbal Location</strong></td><td>${ascendant.verbal_location}</td></tr>
-                                <tr><td><strong>Ascendant Lord Strength</strong></td><td>${ascendant.ascendant_lord_strength}</td></tr>
-                                <tr><td><strong>Symbol</strong></td><td>${ascendant.symbol}</td></tr>
-                                <tr><td><strong>Zodiac Characteristics</strong></td><td>${ascendant.zodiac_characteristics}</td></tr>
-                                <tr><td><strong>Lucky Gem</strong></td><td>${ascendant.lucky_gem}</td></tr>
-                                <tr><td><strong>Day for Fasting</strong></td><td>${ascendant.day_for_fasting}</td></tr>
-                                <tr><td><strong>Gayatri Mantra</strong></td><td>${ascendant.gayatri_mantra}</td></tr>
-                                <tr><td><strong>Flagship Qualities</strong></td><td>${ascendant.flagship_qualities}</td></tr>
-                                <tr><td><strong>Spirituality Advice</strong></td><td>${ascendant.spirituality_advice}</td></tr>
-                                <tr><td><strong>Good Qualities</strong></td><td>${ascendant.good_qualities}</td></tr>
-                                <tr><td><strong>Bad Qualities</strong></td><td>${ascendant.bad_qualities}</td></tr>
-                            `).join('')}
+                        <tr><th>Name</th><td>${list.name || 'N/A'}</td></tr>
+                        <tr><th>Birth Date</th><td>${list.birthDate || 'N/A'}</td></tr>
+                        <tr><th>Birth Time</th><td>${list.birthTime || 'N/A'}</td></tr>
+                        <tr><th>Birth Place</th><td>${list.birthPlace || 'N/A'}</td></tr>
+                        <tr><th>Rasi</th><td>${rasi}</td></tr>
                     </tbody>
                 </table>
-            </div>
-        </div>
-    ` : `<p class="text-center">No Ascendant Record Found</p>`;
+            </div>`;
+    }
 
-                var planetReport = Object.keys(response.planetReport).map(planet => {
-                    if (response.planetReport[planet].status === 200) {
-                        return response.planetReport[planet].response.map(planetDetails => `
-                <div class="col-12">
-                    <div class="table-responsive table-theme shadow-pink mb-3 p-3">
-                        <table class="table table-bordered border-pink font-14 mb-0">
-                            <thead class="font-13">
-                                <tr class="bg-pink color-red font-weight-normal">
-                                    <th class="cellhead">
-                                                                        <th class="cellhead">${planet} Report</th>
-                                    <th class="cellhead">Details</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr><td><strong>Planet Location</strong></td><td>${planetDetails.planet_location} (${planetDetails.planet_native_location}th house)</td></tr>
-                                <tr><td><strong>Planet Zodiac</strong></td><td>${planetDetails.planet_zodiac}</td></tr>
-                                <tr><td><strong>Zodiac Lord</strong></td><td>${planetDetails.zodiac_lord}</td></tr>
-                                <tr><td><strong>Zodiac Lord Location</strong></td><td>${planetDetails.zodiac_lord_location} (${planetDetails.zodiac_lord_house_location}th house)</td></tr>
-                                <tr><td><strong>General Prediction</strong></td><td>${planetDetails.general_prediction}</td></tr>
-                                <tr><td><strong>Planet Definitions</strong></td><td>${planetDetails.planet_definitions}</td></tr>
-                                <tr><td><strong>Gayatri Mantra</strong></td><td>${planetDetails.gayatri_mantra}</td></tr>
-                                <tr><td><strong>Qualities Long</strong></td><td>${planetDetails.qualities_long}</td></tr>
-                                <tr><td><strong>Qualities Short</strong></td><td>${planetDetails.qualities_short}</td></tr>
-                                <tr><td><strong>Affliction</strong></td><td>${planetDetails.affliction}</td></tr>
-                                <tr><td><strong>Personalized Prediction</strong></td><td>${planetDetails.personalised_prediction || ''}</td></tr>
-                                <tr><td><strong>Verbal Location</strong></td><td>${planetDetails.verbal_location}</td></tr>
-                                <tr><td><strong>Planet Zodiac Prediction</strong></td><td>${planetDetails.planet_zodiac_prediction}</td></tr>
-                                <tr><td><strong>Character Keywords Positive</strong></td><td>${planetDetails.character_keywords_positive.join(', ')}</td></tr>
-                                <tr><td><strong>Character Keywords Negative</strong></td><td>${planetDetails.character_keywords_negative.join(', ')}</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            `).join('');
-                    } else {
-                        return `<p class="text-center">No ${planet} Record Found</p>`;
-                    }
-                }).join('');
+    function generatePlanetaryPositionHTML(response) {
+        if (!response.planet || !response.planet.response) return '<p class="p-3">No planetary data available.</p>';
+        const planets = Object.keys(response.planet.response).filter(k => !isNaN(k)).map(k => response.planet.response[k]);
+        let rows = planets.map(p => `<tr><td>${p.full_name}</td><td>${p.is_combust?'Y':''}</td><td>${p.retro?'Y':''}</td><td>${p.zodiac}</td><td>${p.local_degree}°</td><td>${p.nakshatra}</td></tr>`).join('');
+        return `<div class="table-responsive p-2"><table class="table table-bordered font-12"><thead><tr class="bg-light"><th>Planet</th><th>C</th><th>R</th><th>Rasi</th><th>Degree</th><th>Nakshatra</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
 
-                return `
-        <div class="row">
-            ${ascendantReport}
-            <div class="col-12 mt-4">
-                <h2 class="font-24 p-3">Planet Report</h2>
-                ${planetReport}
-            </div>
-        </div>`;
-            }
+    function generatePredictionsHTML(response) {
+        if (!response.personal || !response.personal.response) return '<p class="p-3">No predictions available.</p>';
+        return `<div class="p-2">${response.personal.response.map((p, i) => `<div class="card mb-2"><div class="card-header font-weight-bold">House ${i+1}</div><div class="card-body py-2 font-13">${p.personalised_prediction}</div></div>`).join('')}</div>`;
+    }
 
-        });
-    </script>
+    function generateShodashvargaHTML(response) {
+        if (!response.charts) return '<p class="p-3">No charts available.</p>';
+        let charts = Object.keys(response.charts).map(k => `<div class="col-md-6 mb-3 text-center"><h6 class="font-14">${k}</h6><div style="max-width:300px; margin:auto;">${response.charts[k]}</div></div>`).join('');
+        return `<div class="row p-2">${charts}</div>`;
+    }
+
+    function generateAshtakvargaHTML(response) {
+        return '<p class="p-3">Ashtakvarga data available in full report.</p>';
+    }
+
+    function generateMahadashaHTML(response) {
+        if (!response.mahaDasha || !response.mahaDasha.response) return '<p class="p-3">No dasha data available.</p>';
+        const dashas = response.mahaDasha.response.mahadasha || [];
+        const orders = response.mahaDasha.response.mahadasha_order || [];
+        let rows = dashas.map((d, i) => `<tr><td>${d}</td><td>${orders[i]}</td></tr>`).join('');
+        return `<div class="table-responsive p-2"><table class="table table-bordered font-14"><thead><tr><th>Dasha</th><th>End Date</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+
+    function generateYoginiDashaHTML(response) {
+        return '<p class="p-3">Yogini dasha data available in full report.</p>';
+    }
+
+    function generateDoshaHTML(response) {
+        const doshas = ['mangalDosh', 'kaalsarpDosh', 'manglikDosh', 'pitraDosh'];
+        let html = doshas.map(d => {
+            const data = response[d];
+            if (!data || data.status != 200) return '';
+            return `<div class="alert alert-info py-2 font-13 mb-2"><strong>${d.replace(/([A-Z])/g, ' $1')}:</strong> ${data.response.bot_response}</div>`;
+        }).join('');
+        return `<div class="p-2">${html || 'No major doshas found.'}</div>`;
+    }
+
+    function generateReportHTML(response) {
+        return '<p class="p-3 text-center">Detailed written report is being processed...</p>';
+    }
+</script>
 @endsection

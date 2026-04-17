@@ -1,6 +1,9 @@
 @extends('frontend.layout.master')
 
 @section('content')
+    <script>
+        var isAuthenticated = {{ authcheck() ? 'true' : 'false' }};
+    </script>
 @php
      $countries = DB::table('countries')
     ->orderByRaw("CASE WHEN phonecode = 91 THEN 0 ELSE 1 END")
@@ -900,7 +903,6 @@
                                                 </div>
                                             </div>
 
-                                            @if (authcheck())
                                                 @if ($getAstrologer['recordList'][0]['isFreeAvailable'] != true)
                                                     <input type="hidden" name="isFreeSession" value="0">
                                                     <div class="col-12 py-3">
@@ -940,7 +942,6 @@
                                                         value="{{ $getIntakeForm['default_time'] }}">
                                                     <input type="hidden" name="isFreeSession" value="1">
                                                 @endif
-                                            @endif
 
 
 
@@ -1123,7 +1124,6 @@
                                                 </div>
                                             </div>
 
-                                            @if (authcheck())
                                                 @if ($getAstrologer['recordList'][0]['isFreeAvailable'] != true)
                                                 <input type="hidden" name="isFreeSession"
                                                 value="0">
@@ -1165,7 +1165,6 @@
                                                     <input type="hidden" name="isFreeSession"
                                                     value="1">
                                                 @endif
-                                            @endif
 
 
 
@@ -1332,7 +1331,7 @@
                             </div>
                         @else
                             <a class="btn-action-premium" data-toggle="modal" role="button" id="chat-btn"
-                                @if (!authcheck()) data-target="#loginSignUp" @else data-target="#intake" @endif>
+                                data-target="#intake">
                                 <span class="btn-label">
                                     <i class="fas fa-comment-dots"></i> <span>Chat Now</span>
                                 </span>
@@ -1378,7 +1377,7 @@
                             </div>
                         @else
                             <a class="btn-action-premium" role="button" data-toggle="modal" id="audio-call-btn"
-                                @if (!authcheck()) data-target="#loginSignUp" @else data-target="#callintake" @endif>
+                                data-target="#callintake">
                                 <span class="btn-label">
                                     <i class="fas fa-phone-alt"></i> <span>Audio Call</span>
                                 </span>
@@ -1424,7 +1423,7 @@
                             </div>
                         @else
                             <a class="btn-action-premium" role="button" data-toggle="modal" id="video-call-btn"
-                                @if (!authcheck()) data-target="#loginSignUp" @else data-target="#callintake" @endif>
+                                data-target="#callintake">
                                 <span class="btn-label">
                                     <i class="fas fa-video"></i> <span>Video Call</span>
                                 </span>
@@ -1839,19 +1838,56 @@ initializeAutocomplete('BirthPlace1', 'latitude1', 'longitude1');
             const openRequestType = "{{ request('open') }}";
 
             if (openRequestType === 'chat') {
-                @if (authcheck())
-                    $('#intake').modal('show');
-                @else
-                    $('#loginSignUp').modal('show');
-                @endif
+                $('#intake').modal('show');
             }
 
             if (openRequestType === 'call') {
-                @if (authcheck())
+                $('#callintake').modal('show');
+            }
+
+            // Logic to resume pending intake after login
+            const pendingIntake = localStorage.getItem('pending_intake');
+            if (isAuthenticated && pendingIntake) {
+                const data = JSON.parse(pendingIntake);
+                localStorage.removeItem('pending_intake'); // Clear it so it doesn't run again
+
+                if (data.type === 'chat') {
+                    // Fill chat intake form
+                    const form = $('#intakeForm');
+                    Object.keys(data.formData).forEach(key => {
+                        const input = form.find(`[name="${key}"]`);
+                        if (input.attr('type') === 'radio') {
+                            form.find(`[name="${key}"][value="${data.formData[key]}"]`).prop('checked', true).parent().addClass('active');
+                        } else {
+                            input.val(data.formData[key]);
+                        }
+                    });
+                    $('#intake').modal('show');
+                    setTimeout(() => {
+                        $('#intakeBtn').trigger('click');
+                    }, 500);
+                } else if (data.type === 'call') {
+                    // Fill call intake form
+                    const form = $('#callintakeForm');
+                    Object.keys(data.formData).forEach(key => {
+                        const input = form.find(`[name="${key}"]`);
+                        if (input.attr('type') === 'radio') {
+                            form.find(`[name="${key}"][value="${data.formData[key]}"]`).prop('checked', true).parent().addClass('active');
+                        } else {
+                            input.val(data.formData[key]);
+                        }
+                    });
+                    
+                    if(data.call_type) {
+                        $('#call_type').val(data.call_type);
+                        $('#astrocharge').val(data.astrocharge);
+                    }
+
                     $('#callintake').modal('show');
-                @else
-                    $('#loginSignUp').modal('show');
-                @endif
+                    setTimeout(() => {
+                        $('#callintakeBtn').trigger('click');
+                    }, 500);
+                }
             }
 
             $('.loadGiftItem').on('click', function() {
@@ -2037,6 +2073,23 @@ initializeAutocomplete('BirthPlace1', 'latitude1', 'longitude1');
                     return;
                 }
 
+                if (!isAuthenticated) {
+                    const formDataObj = {};
+                    $('#intakeForm').serializeArray().forEach(item => {
+                        formDataObj[item.name] = item.value;
+                    });
+
+                    localStorage.setItem('pending_intake', JSON.stringify({
+                        type: 'chat',
+                        formData: formDataObj,
+                        astrologerId: "{{ $getAstrologer['recordList'][0]['id'] }}"
+                    }));
+
+                    $('#intake').modal('hide');
+                    $('#loginSignUp').modal('show');
+                    return;
+                }
+
                 $('#intakeBtn').hide();
                 $('#loaderintakeBtn').show();
                 setTimeout(function() {
@@ -2156,6 +2209,25 @@ initializeAutocomplete('BirthPlace1', 'latitude1', 'longitude1');
                 var form = document.getElementById('callintakeForm');
                 if (form.checkValidity() === false) {
                     form.reportValidity();
+                    return;
+                }
+
+                if (!isAuthenticated) {
+                    const formDataObj = {};
+                    $('#callintakeForm').serializeArray().forEach(item => {
+                        formDataObj[item.name] = item.value;
+                    });
+
+                    localStorage.setItem('pending_intake', JSON.stringify({
+                        type: 'call',
+                        formData: formDataObj,
+                        astrologerId: "{{ $getAstrologer['recordList'][0]['id'] }}",
+                        call_type: $('#call_type').val(),
+                        astrocharge: $('#astrocharge').val()
+                    }));
+
+                    $('#callintake').modal('hide');
+                    $('#loginSignUp').modal('show');
                     return;
                 }
 

@@ -60,46 +60,46 @@
                                 </thead>
                                 <tbody>
 
-                                    @foreach ($getUserById['recordList'][0]['chatRequest']['chatHistory'] as $chatdata)
-                                        @if (!empty($chatdata))
-                                            <tr>
-                                                <td>
-                                                    <div>
-                                                        <h5>
+                                    @if (!empty($getUserById['recordList'][0]['chatRequest']['chatHistory']))
+                                        @foreach ($getUserById['recordList'][0]['chatRequest']['chatHistory'] as $chatdata)
+                                            @if (!empty($chatdata))
+                                                <tr>
+                                                    <td>
+                                                        <div class="colorblack font-weight-bold">
                                                             Chat with
                                                             {{ $chatdata['astrologerName'] }} for
                                                             {{ $chatdata['totalMin'] }} minutes
+                                                        </div>
+                                                        <div class="font-12 text-muted">
+                                                            {{ date('d M Y, h:i A', strtotime($chatdata['created_at'])) }}
+                                                        </div>
+                                                    </td>
+                                                    <td class="vertical-middle">
+                                                        <div class="colorblack font-weight-bold">
+                                                            @if ($walletType == 'coin')
+                                                                <img src="{{ asset($coinIcon) }}" alt="Wallet Icon"
+                                                                    width="15">
+                                                            @else
+                                                                {{ $currency['value'] }}
+                                                            @endif
+                                                            {{ number_format($chatdata['deduction'], 2) }}
+                                                        </div>
+                                                    </td>
+                                                    <td class="vertical-middle">
+                                                        <a href="{{ route('front.getChatHistory', ['astrologerId' => $chatdata['astrologerId']]) }}"
+                                                            class="btn btn-chat">View</a>
+                                                    </td>
+                                                </tr>
+                                            @endif
+                                        @endforeach
+                                    @else
+                                        <tr>
+                                            <td colspan="3" class="text-center py-4">
+                                                <div class="text-muted">No chats found</div>
+                                            </td>
+                                        </tr>
+                                    @endif
 
-                                                        </h5>
-                                                    </div>
-                                                    <div class="font-12 text-muted">
-                                                        {{ date('d-m-Y h:i a', strtotime($chatdata['created_at'])) }}
-
-                                                    </div>
-                                                    <div class="font-12 text-muted mt-1">
-                                                        <span class="text-success">Completed</span>
-
-                                                    </div>
-
-                                                </td>
-
-                                                <td class="text-danger">
-                                                    <div class="font-medium">
-                                                        (-) 
-                                                        @if($walletType == 'coin')
-                                                        <img src="{{ asset($coinIcon) }}" alt="Wallet Icon" width="15">
-                                                    @else
-                                                        {{ $currency['value'] }}
-                                                    @endif
-                                                {{number_format($chatdata['deduction'],2)}}</div>
-                                                </td>
-                                                <td class="text-center">
-
-                                                    <a href="{{route('front.getChatHistory',['astrologerId'=>$chatdata['astrologerId']])}}" class="btn btn-chat">View</a>
-                                                </td>
-                                            </tr>
-                                        @endif
-                                    @endforeach
                                 </tbody>
                             </table>
                         </div>

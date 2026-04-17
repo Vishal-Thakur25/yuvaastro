@@ -20,6 +20,7 @@ $walletIcon = systemflag('wallet');
 
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta http-equiv="Permissions-Policy" content="unload=(self)">
     <meta
         content="Ask an online {{$professionTitle}} and get instant consultation on top Astrology portal. Accurate astrology predictions and solutions by India's best {{$professionTitle}}s' team."
         name="description" />

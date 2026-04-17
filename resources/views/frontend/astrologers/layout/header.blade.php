@@ -18,6 +18,7 @@ if (astroauthcheck()) {
     $astrologerId = astroauthcheck()['astrologerId'];
 
     // Get Profile (internal equivalent of api/getProfile)
+    $astrologerRecord = \App\Models\Astrologer::find($astrologerId);
     $userRecord = User::find($userId);
     if ($userRecord) {
         $userWallet = UserWallet::where('userId', $userId)->first();
@@ -533,6 +534,10 @@ $getsystemflag = collect($systemFlags);
                                         <li><a class="dropdown-item py-2 d-flex justify-content-between align-items-center" href="{{ route('front.getAstrologerWallet') }}">
                                             <span><i class="fa-solid fa-wallet mr-2 text-white-50"></i> My Wallet</span>
                                             <span class="badge badge-pill badge-primary px-2">@if($walletType == 'coin')<img src="{{ asset($coinIcon) }}" alt="" width="12">@else{{ $currency['value'] }}@endif {{ $getProfile['data']['totalWalletAmount'] }}</span>
+                                        </a></li>
+                                        <li><a class="dropdown-item py-2 d-flex justify-content-between align-items-center" href="javascript:void(0)" onclick="copyToClipboard('{{ $astrologerRecord->coupon_code ?? '' }}')">
+                                            <span><i class="fa-solid fa-ticket mr-2 text-white-50"></i>Coupon</span>
+                                            <span class="badge badge-pill badge-success px-2">{{ $astrologerRecord->coupon_code ?? 'N/A' }}</span>
                                         </a></li>
                                         <li><a class="dropdown-item py-2" href="{{ route('front.getAstrologerChat') }}"><i class="fa-solid fa-comment-dots mr-2 text-white-50"></i> My Chats</a></li>
                                         <li><a class="dropdown-item py-2" href="{{ route('front.getAstrologerCall') }}"><i class="fa-solid fa-phone mr-2 text-white-50"></i> My Calls</a></li>
@@ -1325,5 +1330,20 @@ setInterval(function () {
                     }
                 });
             }
+        }
+
+        function copyToClipboard(text) {
+            if (!text || text === 'N/A') return;
+            navigator.clipboard.writeText(text).then(function() {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Copied!',
+                    text: 'Coupon code ' + text + ' copied to clipboard.',
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+            }, function(err) {
+                console.error('Async: Could not copy text: ', err);
+            });
         }
     </script>

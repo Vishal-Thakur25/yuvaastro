@@ -1532,7 +1532,12 @@ class ChatRequestController extends Controller
     public function intakeForm(Request $req)
     {
         try {
-            $id = $req->userId ?: (Auth::guard('api')->check() ? Auth::guard('api')->user()->id : null);
+            $user = $this->resolveApiUser($req);
+            $id = $user ? $user->id : $req->userId;
+
+            if (!$id) {
+                return response()->json(['error' => 'Unauthorized', 'status' => 401], 401);
+            }
 
             $data = $req->only('name', 'phoneNumber');
             $validator = Validator::make($data, [
@@ -1649,8 +1654,9 @@ class ChatRequestController extends Controller
             }
 
             $oneMinuteAgo = Carbon::now()->subMinute();
+            $staleThreshold = Carbon::now()->subMinutes(10); // Threshold for Accepted/Confirmed staleness
 
-            // Cleanup old entries with null timestamps or those older than 1 minute
+            // Cleanup old Pending entries (older than 1 minute)
             DB::table('chatrequest')
                 ->where('userId', $id)
                 ->where('astrologerId', $req->astrologerId)
@@ -1662,22 +1668,31 @@ class ChatRequestController extends Controller
                 })
                 ->delete();
 
-            // Proactively reject old accepted requests that are stale
+            // Cleanup stale Accepted requests (older than 10 minutes)
             $oldAccepted = DB::table('chatrequest')
                 ->where('userId', $id)
                 ->where('astrologerId', $req->astrologerId)
                 ->where('chatStatus', 'Accepted')
-                ->where('updated_at', '<', $oneMinuteAgo)
+                ->where('updated_at', '<', $staleThreshold)
                 ->get();
 
             foreach ($oldAccepted as $accepted) {
                 $this->rejectInternalChatRequest($accepted->id);
             }
 
+            // Cleanup stale Confirmed requests (older than 2 hours or no update for 10 mins)
+            DB::table('chatrequest')
+                ->where('userId', $id)
+                ->where('astrologerId', $req->astrologerId)
+                ->where('chatStatus', 'Confirmed')
+                ->where('updated_at', '<', Carbon::now()->subHours(2))
+                ->update(['chatStatus' => 'Completed']);
+
             $session = DB::table('chatrequest')
                 ->where('userId', '=', $id)
                 ->where('astrologerId', '=', $req->astrologerId)
                 ->whereIn('chatStatus', ['Pending', 'Accepted', 'Confirmed'])
+                ->where('updated_at', '>', Carbon::now()->subHours(2)) // Must be relatively recent
                 ->orderBy('id', 'desc')
                 ->select('*', 'chatId as firebaseChatId', 'chatStatus as status')
                 ->first();
@@ -1701,12 +1716,21 @@ class ChatRequestController extends Controller
             $user = $this->resolveApiUser($req);
 
             $id = $user?->id ?: $req->userId;
+            
+            \Log::info('checkCallSessionTaken Auth Check', [
+                'user' => $user ? $user->id : 'null',
+                'req_user_id' => $req->userId,
+                'req_all' => $req->all(),
+                'id_resolved' => $id,
+                'token' => $req->query('token')
+            ]);
 
             if (!$id) {
                 return response()->json(['error' => 'Unauthorized', 'status' => 401], 401);
             }
 
             $oneMinuteAgo = Carbon::now()->subMinute();
+            $staleThreshold = Carbon::now()->subMinutes(10);
 
             // Cleanup old pending call requests
             DB::table('callrequest')
@@ -1720,22 +1744,31 @@ class ChatRequestController extends Controller
                 })
                 ->delete();
 
-            // Cleanup old accepted call requests
+            // Cleanup stale accepted call requests
             $oldAccepted = DB::table('callrequest')
                 ->where('userId', $id)
                 ->where('astrologerId', $req->astrologerId)
                 ->where('callStatus', 'Accepted')
-                ->where('updated_at', '<', $oneMinuteAgo)
+                ->where('updated_at', '<', $staleThreshold)
                 ->get();
 
             foreach ($oldAccepted as $accepted) {
                 $this->rejectInternalCallRequest($accepted->id);
             }
+            
+            // Cleanup stale Confirmed requests
+            DB::table('callrequest')
+                ->where('userId', $id)
+                ->where('astrologerId', $req->astrologerId)
+                ->where('callStatus', 'Confirmed')
+                ->where('updated_at', '<', Carbon::now()->subHours(2))
+                ->update(['callStatus' => 'Completed']);
 
             $session = DB::table('callrequest')
                 ->where('userId', '=', $id)
                 ->where('astrologerId', '=', $req->astrologerId)
                 ->whereIn('callStatus', ['Pending', 'Accepted', 'Confirmed'])
+                ->where('updated_at', '>', Carbon::now()->subHours(2))
                 ->orderBy('id', 'desc')
                 ->select('*', 'chatId as firebaseChatId', 'callStatus as status')
                 ->first();
@@ -1790,11 +1823,11 @@ class ChatRequestController extends Controller
     public function checkFreeSessionAvailable(Request $req)
     {
         try {
-            if (!Auth::guard('api')->user()) {
+            $user = $this->resolveApiUser($req);
+            if (!$user) {
                 return response()->json(['error' => 'Unauthorized', 'status' => 401], 401);
-            } else {
-                $id = Auth::guard('api')->user()->id;
             }
+            $id = $user->id;
             $oneMinuteAgo = Carbon::now()->subMinute();
 
             // Global cleanup of old pending requests for this user before checking free session
@@ -1911,23 +1944,131 @@ class ChatRequestController extends Controller
                 }
             }
 
-            $remainingWalletAmount = $user_wallet->amount - ($chatDurationMinutes * $ratePerMinute);
-
-            $chatDurationMinutesforcharge = $request->chat_duration / 60;
+            // Start Wallet Deduction Logic
+            $chatDurationMinutesforcharge = (int) round($request->chat_duration / 60);
             $total_charge = $ratePerMinute * $chatDurationMinutesforcharge;
 
-            //    if ($total_charge >= $remainingWalletAmount){
-            //         return response()->json(['message' => 'Insufficient Funds','status' => 400], 400);
-            //    }
-
-            if ($total_charge >= $remainingWalletAmount && $total_charge != $remainingWalletAmount) {
-                return response()->json(['message' => 'Insufficient Funds', 'status' => 400, 'total_charge' => $total_charge, 'remainingWalletAmount' => $remainingWalletAmount], 400);
+            if ($total_charge > (float) ($user_wallet->amount ?? 0)) {
+                return response()->json(['message' => 'Insufficient Funds', 'status' => 400], 400);
             }
 
+            DB::beginTransaction();
+            try {
+                if ($total_charge > 0) {
+                    // Deduct from user wallet
+                    DB::table('user_wallets')->where('userId', $chat->userId)->decrement('amount', $total_charge);
 
-            DB::table('chatrequest')
-                ->where('id', $request->chatId)
-                ->update(['chat_duration' => $chat->chat_duration + $request->chat_duration]);
+                    $astrologer = Astrologer::find($chat->astrologerId);
+                    $inr_usd_conv_rate = DB::table('systemflag')->where('name', 'UsdtoInr')->select('value')->first();
+                    $conv_rate = $inr_usd_conv_rate->value ?? 0;
+
+                    // Commission Logic
+                    $commission = DB::table('commissions')
+                        ->where('commissionTypeId', '=', '1')
+                        ->where('astrologerId', '=', $chat->astrologerId)
+                        ->first();
+
+                    $getBoostProfile = ProfileBoosted::where('astrologer_id', $chat->astrologerId)
+                        ->where('boosted_datetime', '>=', Carbon::now()->subHours(24))
+                        ->first();
+
+                    $syscommission = DB::table('systemflag')->where('name', 'ChatCommission')->value('value') ?? 0;
+
+                    $commPercent = 0;
+                    if ($getBoostProfile) {
+                        $boostCommission = ProfileBoost::first();
+                        $commPercent = (float) ($boostCommission->chat_commission ?? 0);
+                    } elseif ($commission) {
+                        $commPercent = (float) $commission->commission;
+                    } else {
+                        $commPercent = (float) $syscommission;
+                    }
+
+                    $astrologerCommission = $total_charge * (1 - ($commPercent / 100));
+                    $adminCommission = $total_charge - $astrologerCommission;
+
+                    // Update existing Order Request
+                    $order = DB::table('order_request')->where('chatId', $chat->id)->first();
+                    $orderId = $order->id ?? null;
+                    if ($order) {
+                        DB::table('order_request')->where('id', $order->id)->update([
+                            'totalPayable' => $order->totalPayable + $total_charge,
+                            'totalMin' => $order->totalMin + $chatDurationMinutesforcharge,
+                            'updated_at' => Carbon::now(),
+                        ]);
+                    }
+
+                    // Increment Astrologer Wallet
+                    $astroWallet = DB::table('user_wallets')->where('userId', $astrologer->userId)->first();
+                    if ($astroWallet) {
+                        DB::table('user_wallets')->where('id', $astroWallet->id)->increment('amount', $astrologerCommission);
+                    } else {
+                        DB::table('user_wallets')->insert([
+                            'userId' => $astrologer->userId,
+                            'amount' => $astrologerCommission,
+                            'created_at' => Carbon::now(),
+                            'updated_at' => Carbon::now(),
+                        ]);
+                    }
+
+                    // Insert into wallettransaction
+                    DB::table('wallettransaction')->insert([
+                        [
+                            'userId' => $chat->userId,
+                            'amount' => $total_charge,
+                            'isCredit' => false,
+                            'transactionType' => 'Chat',
+                            'orderId' => $orderId,
+                            'astrologerId' => $chat->astrologerId,
+                            'created_at' => Carbon::now(),
+                            'updated_at' => Carbon::now(),
+                            'inr_usd_conversion_rate' => $conv_rate,
+                        ],
+                        [
+                            'userId' => $astrologer->userId,
+                            'amount' => $astrologerCommission,
+                            'isCredit' => true,
+                            'transactionType' => 'Chat',
+                            'orderId' => $orderId,
+                            'astrologerId' => $chat->astrologerId,
+                            'created_at' => Carbon::now(),
+                            'updated_at' => Carbon::now(),
+                            'inr_usd_conversion_rate' => $conv_rate,
+                        ]
+                    ]);
+
+                    // Admin Commissions
+                    if ($adminCommission > 0) {
+                        DB::table('admin_get_commissions')->insert([
+                            'commissionTypeId' => 1,
+                            'amount' => $adminCommission,
+                            'commissionId' => $commission ? $commission->id : null,
+                            'orderId' => $orderId,
+                            'createdBy' => $astrologer->userId,
+                            'modifiedBy' => $astrologer->userId,
+                            'inr_usd_conversion_rate' => $conv_rate,
+                            'created_at' => Carbon::now(),
+                            'updated_at' => Carbon::now(),
+                        ]);
+                    }
+                }
+
+                // Update chat duration in chatrequest
+                DB::table('chatrequest')
+                    ->where('id', $request->chatId)
+                    ->update([
+                        'chat_duration' => $chat->chat_duration + $request->chat_duration,
+                        'updated_at' => Carbon::now(),
+                    ]);
+
+                DB::commit();
+            } catch (\Exception $e) {
+                DB::rollback();
+                return response()->json(['message' => 'Error extending chat: ' . $e->getMessage(), 'status' => 500], 500);
+            }
+            // End Wallet Deduction Logic
+
+
 
             $apiEndpoint = "https://firestore.googleapis.com/v1/projects/" . env('FIREBASE_PROJECT_ID') . "/databases/(default)/documents/";
             $client = new Client();

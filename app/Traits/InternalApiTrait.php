@@ -385,6 +385,19 @@ trait InternalApiTrait
             }
             $chats = $chatHistory->get();
 
+            $aiChatHistory = DB::table('order_request')
+                ->join('ai_astrologers', 'ai_astrologers.id', '=', 'order_request.aiAstrologerId')
+                ->where('order_request.userId', '=', $userId)
+                ->where('order_request.orderType', '=', 'aiChat');
+            
+            $aiChatHistoryCount = $aiChatHistory->count();
+            $aiChatHistory->select('order_request.*', 'ai_astrologers.name as astrologerName', 'ai_astrologers.image as profileImage');
+            $aiChatHistory->orderBy('order_request.id', 'DESC');
+            if ($startIndex && $fetchRecord) {
+                $aiChatHistory->skip($startIndex)->take($fetchRecord);
+            }
+            $aiChats = $aiChatHistory->get();
+
             $callHistory = CallRequest::join('astrologers', 'astrologers.id', '=', 'callrequest.astrologerId')
                 ->where('callrequest.userId', '=', $userId)
                 ->where('callrequest.callStatus', '=', 'Completed');
@@ -440,7 +453,7 @@ trait InternalApiTrait
             $user[0]->orders = ['totalCount' => $orderRequestCount, 'order' => $orders];
             $user[0]->sendGifts = ['totalCount' => $giftListCount, 'gifts' => $gifts];
             $user[0]->chatRequest = ['totalCount' => $chatHistoryCount, 'chatHistory' => $chats];
-            $user[0]->AichatRequest = ['totalCount' => $chatHistoryCount, 'chatHistory' => $chats];
+            $user[0]->AichatRequest = ['totalCount' => $aiChatHistoryCount, 'chatHistory' => $aiChats];
             $user[0]->callRequest = ['totalCount' => $callHistoryCount, 'callHistory' => $calls];
             $user[0]->reportRequest = ['totalCount' => $reportHistoryCount, 'reportHistory' => $reports];
             $user[0]->walletTransaction = ['totalCount' => $walletCount, 'wallet' => $walletTransactions];
@@ -2343,6 +2356,47 @@ trait InternalApiTrait
             ]), true);
         } catch (\Exception $e) {
             return ['error' => true, 'message' => $e->getMessage(), 'status' => 500];
+        }
+    }
+
+    /**
+     * Resolves the user from the request, checking API guard, web guard, and tokens.
+     */
+    public function resolveApiUser($req)
+    {
+        try {
+            // Try API guard first (JWT)
+            if (Auth::guard('api')->check()) {
+                return Auth::guard('api')->user();
+            }
+
+            // Try web guard
+            if (Auth::check()) {
+                return Auth::user();
+            }
+
+            // Try the global authcheck() function used in frontend
+            if (function_exists('authcheck')) {
+                $user = authcheck();
+                if ($user) {
+                    return $user;
+                }
+            }
+
+            // Try parsing JWT manually if token is present
+            $token = $req->input('token') ?: $req->bearerToken();
+            if ($token) {
+                try {
+                    \Tymon\JWTAuth\Facades\JWTAuth::setToken($token);
+                    return \Tymon\JWTAuth\Facades\JWTAuth::authenticate();
+                } catch (\Exception $e) {
+                    // Ignore and fallback to null
+                }
+            }
+
+            return null;
+        } catch (\Exception $e) {
+            return null;
         }
     }
 }

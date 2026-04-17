@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
 use App\Models\User;
+use App\Helpers\StorageHelper;
 use Exception;
 
 
@@ -124,25 +125,29 @@ class AuthController extends Controller
             $user = Auth::guard('web')->user();
 
             // Handle profile image
-            $image = null;
+            $image = $user->profile;
             if ($req->hasFile('profile')) {
-                $imageContent = base64_encode(file_get_contents($req->file('profile')));
-                $extension = $req->file('profile')->getClientOriginalExtension();
+                $file = $req->file('profile');
                 $time = Carbon::now()->timestamp;
-                $destinationPath = 'public/storage/images/';
-                $imageName = 'profile_' . $user->id . '_' . $time . '.' . $extension;
-                $path = $destinationPath . $imageName;
+                $imageName = 'profile_' . $user->id . '_' . $time . '.' . $file->getClientOriginalExtension();
+                
+                try {
+                    $image = StorageHelper::uploadToActiveStorage(
+                        file_get_contents($file->getRealPath()), 
+                        $imageName, 
+                        'images'
+                    );
 
-                // Delete old profile if exists
-                if ($user->profile && File::exists($user->profile)) {
-                    File::delete($user->profile);
+                    // Delete old profile if exists
+                    if ($user->profile) {
+                        $oldPath = public_path(str_replace('public/', '', $user->profile));
+                        if (file_exists($oldPath) && is_file($oldPath)) {
+                            unlink($oldPath);
+                        }
+                    }
+                } catch (\Exception $e) {
+                    return response()->json(['error' => [$e->getMessage()]], 500);
                 }
-
-                // Save new profile
-                file_put_contents($path, base64_decode($imageContent));
-                $image = $path;
-            } elseif ($user->profile) {
-                $image = $user->profile;
             }
 
             // Update user

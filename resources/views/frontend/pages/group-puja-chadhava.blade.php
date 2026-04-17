@@ -152,15 +152,30 @@
                 data: $(this).serialize(),
                 success: function(response) {
                     if (response.status === 200) {
-                        toastr.success(response.message);
-                        
-                        setTimeout(() => {
-                            if (response.redirect) {
-                                window.location.href = response.redirect;
-                            } else {
-                                window.location.href = "{{ route('front.getMypujalist') }}";
-                            }
-                        }, 1000);
+                        if (typeof Swal !== 'undefined') {
+                            Swal.fire({
+                                title: 'Participated!',
+                                text: 'You have participated!! Our team will connect with you soon',
+                                icon: 'success',
+                                confirmButtonColor: '#3e2a5e',
+                                confirmButtonText: 'Great!'
+                            }).then((result) => {
+                                if (response.redirect) {
+                                    window.location.href = response.redirect;
+                                } else {
+                                    window.location.href = "{{ route('front.getMypujalist') }}";
+                                }
+                            });
+                        } else {
+                            toastr.success('You have participated!! Our team will connect with you soon');
+                            setTimeout(() => {
+                                if (response.redirect) {
+                                    window.location.href = response.redirect;
+                                } else {
+                                    window.location.href = "{{ route('front.getMypujalist') }}";
+                                }
+                            }, 2000);
+                        }
                     } else {
                         toastr.error(response.message || 'Something went wrong');
                         btn.text(originalText);
@@ -177,4 +192,5 @@
         });
     });
 </script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 @endsection

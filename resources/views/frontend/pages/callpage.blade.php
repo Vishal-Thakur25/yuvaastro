@@ -200,6 +200,27 @@ $token = $session->get('token');
         font-weight: 600;
     }
 
+    .chat-waiting-astro-image-wrapper {
+        position: relative;
+        width: 160px;
+        height: 160px;
+        margin: 0 auto 24px;
+    }
+
+    .chat-waiting-spinner-wrap {
+        position: absolute;
+        inset: -10px;
+        z-index: 1;
+    }
+
+    .chat-waiting-spinner-wrap .spinner-border {
+        width: 180px;
+        height: 180px;
+        border-width: 4px;
+        color: #ffba00;
+        border-top-color: transparent;
+    }
+
 </style>
 
 @section('content')
@@ -217,12 +238,30 @@ $call_type = request()->query('call_type');
         @php
             $astroData = (isset($getAstrologer['recordList']) && count($getAstrologer['recordList']) > 0) ? $getAstrologer['recordList'][0] : null;
             $astroName = $astroData['name'] ?? 'Astrologer';
-            $astroImage = !empty($astroData['profileImage']) ? $astroData['profileImage'] : asset('public/frontend/img/user.png');
+            $rawAstroImage = $astroData['profileImage'] ?? '';
+            $defaultAstroImage = asset('frontend/astrowaycdn/dashaspeaks/web/content/images/user-img-new.png');
+            
+            if (empty($rawAstroImage)) {
+                $astroImage = $defaultAstroImage;
+            } elseif (\Illuminate\Support\Str::startsWith($rawAstroImage, ['http://', 'https://'])) {
+                $astroImage = $rawAstroImage;
+            } else {
+                $s3Url = rtrim(config('filesystems.disks.s3.url'), '/');
+                if ($s3Url && !empty($s3Url)) {
+                    $astroImage = $s3Url . '/' . ltrim($rawAstroImage, '/');
+                } else {
+                    $astroImage = asset(ltrim($rawAstroImage, '/'));
+                }
+            }
         @endphp
-        <div class="mb-4">
+        <div class="chat-waiting-astro-image-wrapper">
             <img src="{{ $astroImage }}" 
                  alt="Astrologer" 
-                 style="width: 160px; height: 160px; border-radius: 50%; border: 4px solid #ffba00; object-fit: cover; box-shadow: 0 0 30px rgba(255, 186, 0, 0.6);">
+                 class="chat-waiting-astro-image"
+                 style="width: 160px; height: 160px; border-radius: 50%; border: 4px solid #ffba00; object-fit: cover; box-shadow: 0 0 30px rgba(255, 186, 0, 0.6); position: relative; z-index: 2;">
+            <div class="chat-waiting-spinner-wrap">
+                <div class="spinner-border" role="status" aria-hidden="true"></div>
+            </div>
         </div>
         <h2 style="font-weight: 600; margin-bottom: 10px; color: #fff;">Waiting for {{ $astroName }}...</h2>
         <p style="font-size: 1.2rem; opacity: 0.9; margin-bottom: 30px; color: #eee; max-width: 80%;">Please keep this screen open. The astrologer is being notified of your request.</p>

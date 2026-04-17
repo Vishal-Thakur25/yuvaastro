@@ -192,23 +192,30 @@
                         ?>
 
                         <div class="group-puja-card">
-                            <a class="group-puja-card-link" href="<?php echo e(route('front.groupPujaDetails', $groupPuja->slug)); ?>">
-                                <div class="group-puja-img-box">
+                            <div class="group-puja-img-box">
+                                <a href="<?php echo e(route('front.groupPujaDetails', $groupPuja->slug)); ?>">
                                     <img src="<?php echo e($imageUrl); ?>"
                                         onerror="this.onerror=null;this.src='/build/assets/images/person.png';"
                                         alt="<?php echo e($groupPuja->puja_name); ?>">
-                                </div>
+                                </a>
+                            </div>
 
-                                <span class="group-puja-pill">Book</span>
+                            <span class="group-puja-pill">Book</span>
 
-                                <div class="group-puja-card-body">
+                            <div class="group-puja-card-body">
+                                <a href="<?php echo e(route('front.groupPujaDetails', $groupPuja->slug)); ?>" class="text-white text-decoration-none">
                                     <h3 class="group-puja-title"><?php echo e(\Illuminate\Support\Str::limit($groupPuja->puja_name, 55, '...')); ?></h3>
-                                    <p class="group-puja-meta">
-                                        <?php echo e($startTime ? $startDateDisplay . ' ' . $startTimeDisplay : 'Date not available'); ?>
+                                </a>
+                                <div class="d-flex justify-content-between align-items-center mt-2">
+                                    <p class="group-puja-meta mb-0">
+                                        <?php echo e($startTime ? $startDateDisplay : 'Date not available'); ?>
 
                                     </p>
+                                    <a href="<?php echo e(route('front.groupPujaChadhava', $groupPuja->slug)); ?>" class="btn btn-sm py-1 px-3" style="background: #ffc107; color: #000; border-radius: 8px; font-size: 10px; font-weight: 800; text-transform: uppercase; border: none; z-index: 10;">
+                                        Offerings
+                                    </a>
                                 </div>
-                            </a>
+                            </div>
                         </div>
                     <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                 </div>

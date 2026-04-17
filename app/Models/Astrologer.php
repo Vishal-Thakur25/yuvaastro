@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class Astrologer extends Model
 {
@@ -177,5 +178,33 @@ class Astrologer extends Model
             $amount = $country == 'international' ? convertusdtocoin($this->reportRate_usd) : convertinrtocoin($this->attributes['reportRate']);
         }
         return $amount;
+    }
+
+    /**
+     * Automatically generate a unique 10% discount coupon code for the astrologer.
+     *
+     * @return bool
+     */
+    public function generateCouponCode()
+    {
+        if ($this->isVerified) {
+            if (empty($this->coupon_code)) {
+                $namePart = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $this->name), 0, 5));
+                $randomPart = strtoupper(Str::random(4));
+                $code = "ASTRO_" . $namePart . "_" . $randomPart;
+
+                // Ensure the coupon code is unique in the database
+                while (self::where('coupon_code', $code)->exists()) {
+                    $randomPart = strtoupper(Str::random(4));
+                    $code = "ASTRO_" . $namePart . "_" . $randomPart;
+                }
+
+                $this->coupon_code = $code;
+            }
+            // Always ensure the discount is fixed at 10% as per requirements
+            $this->coupon_discount_percentage = 10;
+            return $this->save();
+        }
+        return false;
     }
 }

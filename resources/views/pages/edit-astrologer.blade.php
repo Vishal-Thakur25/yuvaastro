@@ -368,24 +368,6 @@
                             <div class="intro-y col-span-6 md:col-span-6">
                                 <div class="input mt-3">
                                     <div>
-                                        <label for="regular-form-1" class="form-label">Coupon Code</label>
-                                        <input type="text" name="coupon_code" id="coupon_code" class="form-control"
-                                            placeholder="Unique Coupon Code" value="{{ $astrologer['coupon_code'] ?? '' }}" >
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="intro-y col-span-6 md:col-span-6">
-                                <div class="input mt-3">
-                                    <div>
-                                        <label for="regular-form-1" class="form-label">Coupon Discount (%)</label>
-                                        <input onkeypress="return validateJavascript(event);" type="text" name="coupon_discount_percentage" id="coupon_discount_percentage" class="form-control"
-                                            placeholder="e.g. 10" value="{{ $astrologer['coupon_discount_percentage'] ?? 0 }}" >
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="intro-y col-span-6 md:col-span-6">
-                                <div class="input mt-3">
-                                    <div>
                                         <label for="regular-form-1" class="form-label">Experience In Years</label>
                                         <input onkeypress="return validateJavascript(event);" type="text" name="experienceInYears" id="experienceInYears"
                                             class="form-control" placeholder="Experience In Years"

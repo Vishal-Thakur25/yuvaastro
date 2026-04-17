@@ -728,6 +728,38 @@ main.content.chat-page-shell {
     font-size: 15px;
 }
 
+.chat-waiting-astro-image-wrapper {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    margin: 0 auto 24px;
+}
+
+.chat-waiting-astro-image {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 4px solid #fff;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+    position: relative;
+    z-index: 2;
+}
+
+.chat-waiting-spinner-wrap {
+    position: absolute;
+    inset: -8px;
+    z-index: 1;
+}
+
+.chat-waiting-spinner-wrap .spinner-border {
+    width: 136px;
+    height: 136px;
+    border-width: 3px;
+    color: #207678;
+    border-top-color: transparent;
+}
+
 </style>
 
 @section('content')
@@ -860,9 +892,14 @@ main.content.chat-page-shell {
     @if (!empty($isWaitingForAcceptance))
         <div class="chat-waiting-overlay" id="chatWaitingOverlay">
             <div class="chat-waiting-card">
-                <div class="spinner-border" role="status" aria-hidden="true"></div>
+                <div class="chat-waiting-astro-image-wrapper">
+                    <img src="{{ $astroProfileImage }}" alt="{{ $getAstrologer['recordList'][0]['name'] }}" class="chat-waiting-astro-image">
+                    <div class="chat-waiting-spinner-wrap">
+                        <div class="spinner-border" role="status" aria-hidden="true"></div>
+                    </div>
+                </div>
                 <h3>Wait for astrologer to accept</h3>
-                <p>Your chat will start automatically as soon as the astrologer accepts your request.</p>
+                <p>Your chat with <strong>{{ $getAstrologer['recordList'][0]['name'] }}</strong> will start automatically as soon as they accept your request.</p>
                 <div class="mt-4">
                     <button class="btn btn-danger" id="cancelChatReqBtn">Cancel Request</button>
                 </div>
@@ -1820,7 +1857,7 @@ main.content.chat-page-shell {
                         },
                         success: function(response) {
                             toastr.success('Chat request cancelled successfully.');
-                            window.location.href = "{{ route('front.chatList') }}";
+                            window.location.href = "{{ route('front.talkList') }}";
                         },
                         error: function(xhr) {
                             toastr.error('Failed to cancel request. It might have already been accepted or rejected.');

@@ -1821,12 +1821,38 @@ $(document).ready(function() {
   <section class="ib-services" style="background-color: #ebeaeaff">
     <div class="container ">
         <div class="service-grid">
+             <a href="<?php echo e(route('front.talkList')); ?>" class="service-card">
+                <div class="service-icon-wrapper">
+                    <img src="<?php echo e(asset('frontend/homeimage/report.png')); ?>" alt="Reports" width="45">
+                </div>
+                <h4 class="service-title">Astrologer</h4>
+            </a>
+              <a href="<?php echo e(route('front.pujaCategory')); ?>" class="service-card">
+                <div class="service-icon-wrapper">
+                    <img src="<?php echo e(asset('frontend/homeimage/POOJA.png')); ?>" alt="Puja" width="45">
+                </div>
+                <h4 class="service-title">Puja</h4>
+                <span class="service-badge new">New</span>
+            </a>
+             <a href="<?php echo e(route('front.getproducts')); ?>" class="service-card">
+                <div class="service-icon-wrapper">
+                    <img src="<?php echo e(asset('frontend/homeimage/SHOP.png')); ?>" alt="Shop" width="45">
+                </div>
+                <h4 class="service-title">Shop</h4>
+            </a>
             <a href="<?php echo e(route('front.getkundali')); ?>" class="service-card">
                 <div class="service-icon-wrapper">
                     <img src="<?php echo e(asset('frontend/homeimage/kundli.png')); ?>" alt="Kundali" width="45">
                 </div>
                 <h4 class="service-title">Kundali</h4>
             </a>
+              <a href="<?php echo e(route('front.horoScope')); ?>" class="service-card">
+                <div class="service-icon-wrapper">
+                    <img src="<?php echo e(asset('frontend/homeimage/horoscope.png')); ?>" alt="Horoscope" width="45">
+                </div>
+                <h4 class="service-title">Horoscope</h4>
+            </a>
+
             
             <a href="<?php echo e(route('front.getPanchang')); ?>" class="service-card">
                 <div class="service-icon-wrapper">
@@ -1835,13 +1861,7 @@ $(document).ready(function() {
                 <h4 class="service-title">Panchang</h4>
             </a>
 
-            <a href="<?php echo e(route('front.pujaCategory')); ?>" class="service-card">
-                <div class="service-icon-wrapper">
-                    <img src="<?php echo e(asset('frontend/homeimage/POOJA.png')); ?>" alt="Puja" width="45">
-                </div>
-                <h4 class="service-title">Puja</h4>
-                <span class="service-badge new">New</span>
-            </a>
+          
 
             <!--<a href="<?php echo e(route('front.groupPujaCategory')); ?>" class="service-card">-->
             <!--    <div class="service-icon-wrapper">-->
@@ -1851,26 +1871,10 @@ $(document).ready(function() {
             <!--    <span class="service-badge new">New</span>-->
             <!--</a>-->
 
-            <a href="<?php echo e(route('front.reportList')); ?>" class="service-card">
-                <div class="service-icon-wrapper">
-                    <img src="<?php echo e(asset('frontend/homeimage/report.png')); ?>" alt="Reports" width="45">
-                </div>
-                <h4 class="service-title">Reports</h4>
-            </a>
+           
 
-            <a href="<?php echo e(route('front.horoScope')); ?>" class="service-card">
-                <div class="service-icon-wrapper">
-                    <img src="<?php echo e(asset('frontend/homeimage/horoscope.png')); ?>" alt="Horoscope" width="45">
-                </div>
-                <h4 class="service-title">Horoscope</h4>
-            </a>
-
-            <a href="<?php echo e(route('front.getproducts')); ?>" class="service-card">
-                <div class="service-icon-wrapper">
-                    <img src="<?php echo e(asset('frontend/homeimage/SHOP.png')); ?>" alt="Shop" width="45">
-                </div>
-                <h4 class="service-title">Shop</h4>
-            </a>
+          
+           
 
             <a href="<?php echo e(route('front.getBlog')); ?>" class="service-card">
                 <div class="service-icon-wrapper">

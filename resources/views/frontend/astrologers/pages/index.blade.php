@@ -367,9 +367,16 @@ select option {
         <div class="col-12 mb-4">
             <div class="astro-dashboard-intro text-center">
                 <h2 class="font-weight-bold">Explore Your Path with Astrology</h2>
+                @if($getAstrologer->coupon_code)
+                <div class="coupon-box mt-3 mb-2" style="background: rgba(255,255,255,0.12); border: 1px dashed rgba(255,255,255,0.4); border-radius: 14px; padding: 12px 24px; display: inline-block;">
+                    <span style="font-size: 14px; color: rgba(255,255,255,0.9); font-weight: 500;">Your Coupon:</span>
+                    <strong style="font-size: 20px; margin-left: 12px; color: #fff; letter-spacing: 1px;">{{ $getAstrologer->coupon_code }}</strong>
+                    <span class="ml-2 py-1 px-2 border border-white-50 text-white" style="font-size: 11px; border-radius: 6px; background: rgba(0,0,0,0.1);">10% DISCOUNT</span>
+                </div>
+                @endif
                 <div>
                     <p class="pt-2">Explore the mysteries of the zodiac, uncover your birth chart's secrets, and navigate planetary alignments.</p>
-                    <p class="mt-2">Delve into the intricate tapestry of astrology with personalized horoscopes, insightful birth charts, and transformative guidance.</p>
+                    <p class="mt-2 text-white-50">Delve into the intricate tapestry of astrology with personalized horoscopes, insightful birth charts, and transformative guidance.</p>
                 </div>
             </div>
         </div>

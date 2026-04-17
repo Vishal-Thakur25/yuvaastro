@@ -70,12 +70,41 @@
               </a>
               <div class="ib-product-content">
                 <div class="ib-product-price">
-                  @if($walletType == 'coin')
-                    <img src="{{ asset($coinIcon) }}" alt="Wallet Icon" width="15" class="mb-1">
+                  @php
+                    $deals = $products->quantity_deals;
+                    if (is_string($deals)) {
+                        $deals = json_decode($deals, true) ?? [];
+                    }
+                    $deal1 = collect($deals)->first(function($d) { return (int)($d['quantity'] ?? 0) === 1; });
+                    $discount = $deal1 ? (float)$deal1['discount'] : 0;
+                    $originalAmount = $products->amount;
+                  @endphp
+
+                  @if($discount > 0)
+                    <span class="ib-price-original" style="text-decoration: line-through; color: #999; font-size: 0.85em; margin-right: 8px;">
+                      @if($walletType == 'coin')
+                        <img src="{{ asset($coinIcon) }}" alt="Wallet Icon" width="12" class="mb-1">
+                      @else
+                        {{ $currency['value'] }}
+                      @endif
+                      {{ number_format($originalAmount, 2) }}
+                    </span>
+                    <span class="ib-price-discounted">
+                      @if($walletType == 'coin')
+                        <img src="{{ asset($coinIcon) }}" alt="Wallet Icon" width="15" class="mb-1">
+                      @else
+                        {{ $currency['value'] }}
+                      @endif
+                      {{ number_format($originalAmount * (1 - $discount/100), 2) }}
+                    </span>
                   @else
-                    {{ $currency['value'] }}
+                    @if($walletType == 'coin')
+                      <img src="{{ asset($coinIcon) }}" alt="Wallet Icon" width="15" class="mb-1">
+                    @else
+                      {{ $currency['value'] }}
+                    @endif
+                    {{ number_format($originalAmount, 2) }}
                   @endif
-                  {{ number_format($products->amount, 2) }}
                 </div>
                 <div class="ib-product-meta">
                   <div class="ib-stars">

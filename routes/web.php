@@ -245,6 +245,7 @@ Route::group(['middleware' => ['web']], function () use($professionTitle) {
     Route::put('donation-options', [DonationOptionController::class, 'update'])->name('donation-options.update');
     Route::delete('donation-options/{id}', [DonationOptionController::class, 'destroy'])->name('donation-options.destroy');
     Route::post('donation-options-status', [DonationOptionController::class, 'statusApi'])->name('donation-options.status');
+    Route::get('donation-options/duplicate/{id}', [DonationOptionController::class, 'duplicate'])->name('donation-options.duplicate');
 
     Route::controller(PageController::class)->group(function () use($professionTitle) {
 
@@ -398,6 +399,8 @@ Route::group(['middleware' => ['web']], function () use($professionTitle) {
         Route::get('adsVideos', [AdsVideoController::class, 'getAdsVideo'])->name('adsVideos');
         Route::get('astroguruNews', [NewsController::class, 'getNews'])->name('astroguruNews');
         Route::get($professionTitle.'s', [AstrologerController::class, 'getAstrologer'])->name('astrologers');
+        Route::get('astrologer-coupons', [AstrologerController::class, 'getAstrologerCoupons'])->name('astrologerCoupons');
+        Route::post('update-coupon-api', [AstrologerController::class, 'updateCouponApi'])->name('updateCouponApi');
         Route::get('pending-requests', [AstrologerController::class, 'getAstrologerPendingRequest'])->name('pending-requests');
           Route::post('pending-requests', [AstrologerController::class, 'getAstrologerPendingRequest'])->name('pending-requests');
         Route::get('print'.$professionTitle.'list', [AstrologerController::class, 'printAstrologer'])->name('printastrologerlist');
@@ -709,14 +712,12 @@ Route::group(['middleware' => ['web']], function () use($professionTitle) {
 
 
 
-/*
     Route::get('profile-boost', [ProfileBoostController::class, 'addProfileBoost'])->name('profile-boost');
-     Route::post('profile/store', [ProfileBoostController::class, 'store'])->name('profile.store')->middleware('permission:add');
-     Route::get('profile-list', [ProfileBoostController::class, 'getProfileList'])->name('profile-list');
+    Route::post('profile/store', [ProfileBoostController::class, 'store'])->name('profile.store')->middleware('permission:add');
+    Route::get('profile-list', [ProfileBoostController::class, 'getProfileList'])->name('profile-list');
 
-    Route::get('profile-boost/edit/{id}', [ProfileBoostController::class, 'editprofileboost'])->name('profile-boost');
+    Route::get('profile-boost/edit/{id}', [ProfileBoostController::class, 'editprofileboost'])->name('profile-boost.edit');
     Route::post('profile-boost/update/{id}', [ProfileBoostController::class, 'update'])->name('profile-boost.update')->middleware('permission:edit');
-*/
     Route::get('kundali-prices', [KundaliReportController::class, 'kundaliPrices'])->name('kundali-prices');
     Route::post('editkundaliAmount', [KundaliReportController::class, 'editkundaliAmount'])->name('editkundaliAmount')->middleware('permission:edit');
 
@@ -741,7 +742,7 @@ Route::group(['middleware' => ['web']], function () use($professionTitle) {
     Route::delete('keyword-delete/{id}', [DataMonitorController::class, 'deleteKeyword'])->name('delete.keyword')->middleware('permission:delete');
 
 
-    // Route::get('profile-boost-history', [ProfileBoostController::class, 'profileBoostHistory'])->name('profileBoostHistory');
+    Route::get('profile-boost-history', [ProfileBoostController::class, 'profileBoostHistory'])->name('profileBoostHistory');
     Route::get('product-reccomend', [OrderController::class, 'productRecommend'])->name('productRecommend');
 
     Route::get('assistants', [AstrologerController::class, 'astrologerAssistant'])->name('astrologerAssistant');

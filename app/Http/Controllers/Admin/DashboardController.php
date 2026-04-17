@@ -313,6 +313,12 @@ class DashboardController extends Controller
                 $astrologer = Astrologer::find($eid);
                 $astrologer->isVerified = !$astrologer->isVerified;
                 $astrologer->update();
+
+                // Automatically generate coupon if verified
+                if ($astrologer->isVerified) {
+                    $astrologer->generateCouponCode();
+                }
+
                 return redirect()->route('getDashboard');
             } else {
                 return redirect('admin/login');

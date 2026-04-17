@@ -1,28 +1,177 @@
 @extends('frontend.astrologers.layout.master')
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 @section('content')
+
 <style>
-:root{
-    --theme-purple-dark:#2a1c40;
-}
-    .step {
-        display: none;
+    :root {
+        --theme-purple-dark: #2a1c40;
+        --theme-purple: #2a1c40;
+        --theme-purple-light: #4c3575;
+        --theme-gold: #ffc107;
+        --bg-light: #f8f9fa;
+        --border-color: #e9ecef;
     }
 
-    .step.active {
-        display: block;
+    .step { display: none; }
+    .step.active { display: block; animation: fadeIn 0.4s ease-out; }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Hide number arrows */
-    input[type=number]::-webkit-inner-spin-button,
-    input[type=number]::-webkit-outer-spin-button {
-        -webkit-appearance: none;
-        margin: 0;
+    .profile-card {
+        background: #ffffff;
+        border-radius: 20px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+        border: 1px solid var(--border-color);
+        transition: all 0.3s ease;
     }
 
-    input[type=number] {
-        -moz-appearance: textfield;
-        /* Firefox */
+    .step-header {
+        border-bottom: 2px solid var(--bg-light);
+        margin-bottom: 25px;
+        padding-bottom: 15px;
+    }
+
+    .step-header h2 {
+        color: var(--theme-purple);
+        font-size: 24px;
+        font-weight: 700;
+        margin-bottom: 5px;
+    }
+
+    .form-control {
+        border-radius: 10px;
+        padding: 12px 15px;
+        border: 1px solid #ced4da;
+        font-size: 14px;
+        transition: all 0.2s;
+    }
+
+    .form-control:focus {
+        border-color: var(--theme-purple-light);
+        box-shadow: 0 0 0 0.2rem rgba(42, 28, 64, 0.15);
+    }
+
+    label {
+        font-weight: 600;
+        color: #495057;
+        font-size: 13px;
+        margin-bottom: 6px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .input-group-text {
+        border-radius: 10px 0 0 10px;
+        background-color: var(--bg-light);
+    }
+
+    .btn-chat {
+        background: var(--theme-purple);
+        color: white;
+        border-radius: 12px;
+        transition: all 0.3s;
+        border: none;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+    }
+
+    .btn-chat:hover {
+        background: var(--theme-purple-light);
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(42, 28, 64, 0.2);
+    }
+
+    .btn-outline-purple {
+        border: 2px solid var(--theme-purple);
+        color: var(--theme-purple);
+        border-radius: 12px;
+        background: transparent;
+    }
+
+    /* Progress Tracker */
+    .steps-tracker {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 40px;
+        position: relative;
+    }
+
+    .steps-tracker::before {
+        content: '';
+        position: absolute;
+        top: 15px;
+        left: 0;
+        width: 100%;
+        height: 2px;
+        background: var(--border-color);
+        z-index: 1;
+    }
+
+    .tracker-item {
+        position: relative;
+        z-index: 2;
+        text-align: center;
+        flex: 1;
+    }
+
+    .tracker-circle {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #fff;
+        border: 2px solid var(--border-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 8px;
+        font-weight: bold;
+        color: #adb5bd;
+        transition: all 0.3s;
+    }
+
+    .tracker-item.active .tracker-circle {
+        background: var(--theme-purple);
+        border-color: var(--theme-purple);
+        color: #fff;
+    }
+
+    .tracker-item.completed .tracker-circle {
+        background: #28a745;
+        border-color: #28a745;
+        color: #fff;
+    }
+
+    .tracker-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #adb5bd;
+        text-transform: uppercase;
+    }
+
+    .tracker-item.active .tracker-label {
+        color: var(--theme-purple);
+    }
+
+    .info-card {
+        background: linear-gradient(135deg, var(--theme-purple) 0%, #4c3575 100%);
+        color: white;
+        border-radius: 20px;
+        padding: 30px;
+    }
+
+    .verified-badge {
+        background: rgba(255,255,255,0.1);
+        border: 1px solid rgba(255,255,255,0.2);
+        border-radius: 12px;
+        padding: 20px;
+        transition: all 0.3s;
+    }
+
+    .verified-badge:hover {
+        background: rgba(255,255,255,0.2);
     }
 </style>
 <div class="pt-1 pb-1 bg-red d-none d-md-block astroway-breadcrumb">
@@ -45,37 +194,39 @@
 </div>
 
 <div class="container py-5">
-    <div class="container py-5">
-        @if ($errors->any())
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                <span aria-hidden="true">&times;</span>
-            </button>
-            <ul>
-                @foreach ($errors->all() as $error)
-                <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-        @endif
-        @if (session('success'))
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                <span aria-hidden="true">&times;</span>
-            </button>
-            {{ session('success') }}
-        </div>
-        @endif
-        <div class="row pt-3 pb-lg-5">
-            <div class="col-lg-6 col-12 order-lg-1">
-                <form action="{{route('front.updateAstrologer') }}" method="POST" enctype="multipart/form-data">
+    <div class="row pt-3 pb-lg-5">
+        <div class="col-lg-8 mx-auto">
+            <!-- Progress Tracker -->
+            <div class="steps-tracker mb-5">
+                <div class="tracker-item active" id="track-step1">
+                    <div class="tracker-circle">1</div>
+                    <div class="tracker-label">Personal</div>
+                </div>
+                <div class="tracker-item" id="track-step2">
+                    <div class="tracker-circle">2</div>
+                    <div class="tracker-label">Skills</div>
+                </div>
+                <div class="tracker-item" id="track-step3">
+                    <div class="tracker-circle">3</div>
+                    <div class="tracker-label">Verification</div>
+                </div>
+                <div class="tracker-item" id="track-step4">
+                    <div class="tracker-circle">4</div>
+                    <div class="tracker-label">Bank</div>
+                </div>
+            </div>
+
+            <div class="col-12 p-0">
+                <form action="{{route('front.updateAstrologer') }}" method="POST" enctype="multipart/form-data" id="profileUpdateForm">
                     @csrf
                     <!-- Step 1 -->
                     <input type="hidden" name="userId" value="{{$getAstrologer['recordList']['0']['userId']}}">
                     <input type="hidden" name="id" value="{{$getAstrologer['recordList']['0']['id']}}">
-                    <div id="step1"
-                        class="categorycontent step-1 sychics-join-form position-relative border px-4 pb-4 step active">
-                        <h2 class="py-3 text-center"><small class="font-weight-bold">Personal Details</small></h2>
+                    <div id="step1" class="profile-card p-4 step active">
+                        <div class="step-header">
+                            <h2>Personal Details</h2>
+                            <p class="text-muted small">Update your basic information and profile picture.</p>
+                        </div>
                         <div class="row">
 
                             <div class="col-md-6 mb-3">
@@ -165,20 +316,28 @@
                             </div>
                             @endforeach
 
-
-
-
-
+                            @if(!empty($getAstrologer['recordList'][0]['coupon_code']))
+                            <div class="col-md-6 mb-4">
+                                <label for="coupon_code" class="text-success">Referral Coupon</label>
+                                <div class="input-group">
+                                    <input type="text" value="{{ $getAstrologer['recordList'][0]['coupon_code'] }}" id="coupon_code" class="form-control bg-light font-weight-bold" readonly style="border: 2px dashed #28a745;">
+                                    <div class="input-group-append">
+                                        <span class="input-group-text bg-success text-white">10% OFF</span>
+                                    </div>
+                                </div>
+                            </div>
+                            @endif
                         </div>
-                        <div class="col-12 text-center mt-3">
-                            <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2" onclick="nextStep('step1', 'step2')">Next</a>
+                        <div class="col-12 text-center mt-4">
+                            <button type="button" class="btn btn-chat px-5 py-3" onclick="nextStep('step1', 'step2')">Continue to Skills</button>
                         </div>
                     </div>
                     <!-- Step 2 -->
-                    <div id="step2"
-                        class="categorycontent step-2 sychics-join-form position-relative border px-4 pb-4 step">
-                        <h2 class="py-3 text-center"><small class="font-weight-bold">Skill Details</small>
-                        </h2>
+                    <div id="step2" class="profile-card p-4 step">
+                        <div class="step-header">
+                            <h2>Skill Details</h2>
+                            <p class="text-muted small">Let us know about your expertise and primary skills.</p>
+                        </div>
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <label for="gender">Gender<span class="color-red font-weight-bold">*</span></label>
@@ -269,55 +428,6 @@
                                 </select>
                             </div>
                             <div class="col-md-6 mb-3">
-                                <label for="charge">Add your charge(as per min in INR)<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="number" value="{{ $getAstrologer['recordList'][0]['charge']}}" id="charge"
-                                    name="charge" class="form-control rounded" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="videoCallRate">Add your video charge(as per min in INR)<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="number" value="{{ $getAstrologer['recordList'][0]['videoCallRate']}}"
-                                    id="videoCallRate" name="videoCallRate" class="form-control rounded" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="reportRate">Add your report charge(in INR)<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="number" value="{{ $getAstrologer['recordList'][0]['reportRate']}}"
-                                    id="reportRate" name="reportRate" class="form-control rounded" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="charge_usd">Add your charge(as per min in USD)<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="number" value="{{ $getAstrologer['recordList'][0]['charge_usd']}}" id="charge_usd"
-                                    name="charge_usd" class="form-control rounded" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="videoCallRate_usd">Add your video charge(as per min in USD)<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="number" value="{{ $getAstrologer['recordList'][0]['videoCallRate_usd']}}"
-                                    id="videoCallRate_usd" name="videoCallRate_usd" class="form-control rounded" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="reportRate_usd">Add your report charge (in USD)<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="number" value="{{ $getAstrologer['recordList'][0]['reportRate_usd']}}"
-                                    id="reportRate_usd" name="reportRate_usd" class="form-control rounded" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="experienceInYears">Experience in years<span
-                                        class="color-red font-weight-bold">*</span></label>
-
-                                <input type="number" value="{{ $getAstrologer['recordList'][0]['experienceInYears']}}"
-                                    id="experienceInYears" name="experienceInYears" class="form-control rounded" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="dailyContribution">How many hours you can contribute daily?<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="number" value="{{ $getAstrologer['recordList'][0]['dailyContribution']}}"
-                                    id="dailyContribution" name="dailyContribution" class="form-control rounded" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
                                 <label for="hearAboutAstroguru">Where did you hear about {{$appname}}?<span
                                         class="color-red font-weight-bold">*</span></label>
                                 <input type="text" value="{{ $getAstrologer['recordList'][0]['hearAboutAstroguru']}}"
@@ -346,223 +456,97 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-12 text-center">
-                            <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="previousStep('step2', 'step1')">Previous</a>
-                            <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="nextStep('step2', 'step3')">Next</a>
+                        <div class="col-12 text-center mt-4">
+                            <button type="button" class="btn btn-outline-purple px-5 py-3 mr-2" onclick="previousStep('step2', 'step1')">Previous</button>
+                            <button type="button" class="btn btn-chat px-5 py-3" onclick="nextStep('step2', 'step3')">Continue to Verification</button>
                         </div>
                     </div>
 
-                    <!-- Step 3 -->
-                    <div id="step3"
-                        class="categorycontent step-3 sychics-join-form position-relative border px-4 pb-4 step">
-                        <h2 class="py-3 text-center"><small class="font-weight-bold">Other Details</small>
-                        </h2>
+                    <!-- Step 3 (Combined Verification & Other) -->
+                    <div id="step3" class="profile-card p-4 step">
+                        <div class="step-header">
+                            <h2>Verification & Other Details</h2>
+                            <p class="text-muted small">Identity proof and additional professional information.</p>
+                        </div>
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                <label for="whyOnBoard">Why do you think we should onboard you?<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="text" id="awhyOnBoard" name="whyOnBoard" class="form-control rounded"
+                                <label for="aadharNo">Aadhar Number<span class="color-red font-weight-bold">*</span></label>
+                                <input type="number" id="aadharNo" name="aadharNo" class="form-control rounded" 
+                                    value="{{ $getAstrologer['recordList'][0]['aadharNo'] }}" oninput="enforceMaxLength(this, 12)" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="pancardNo">PAN Number<span class="color-red font-weight-bold">*</span></label>
+                                <input type="text" id="pancardNo" name="pancardNo" class="form-control rounded" 
+                                    value="{{ $getAstrologer['recordList'][0]['pancardNo'] }}" maxlength="10" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="whyOnBoard">Why should we onboard you?<span class="color-red font-weight-bold">*</span></label>
+                                <input type="text" id="whyOnBoard" name="whyOnBoard" class="form-control rounded"
                                     value="{{ $getAstrologer['recordList'][0]['whyOnBoard']}}">
                             </div>
-
                             <div class="col-md-6 mb-3">
-                                <label for="currentCity">Which city do you currently live in?<span
-                                        class="color-red font-weight-bold">*</span></label>
+                                <label for="currentCity">Current City<span class="color-red font-weight-bold">*</span></label>
                                 <input type="text" id="currentCity" name="currentCity" class="form-control rounded"
                                     value="{{ $getAstrologer['recordList'][0]['currentCity']}}" maxlength="100" required>
                                 <input type="hidden" name="latitude" id="latitude" value="{{ $getAstrologer['recordList'][0]['latitude'] ?? '' }}">
                                 <input type="hidden" name="longitude" id="longitude" value="{{ $getAstrologer['recordList'][0]['longitude'] ?? '' }}">
                             </div>
                             <div class="col-md-6 mb-3">
-                                <label for="mainSourceOfBusiness">Main Source of business(Other than astrology)?<span
-                                        class="color-red font-weight-bold">*</span></label>
+                                <label for="mainSourceOfBusiness">Main Source of business<span class="color-red font-weight-bold">*</span></label>
                                 <select class="form-control" name="mainSourceOfBusiness" id="mainSourceOfBusiness">
                                     @foreach ($mainSourceBusiness as $source)
                                     <option value="{{ $source->jobName }}" {{ $getAstrologer['recordList'][0]['mainSourceOfBusiness'] == $source->jobName ? 'selected' : '' }}>
                                         {{ $source->jobName }}
                                     </option>
                                     @endforeach
-                                    <!-- Add more categories as needed -->
                                 </select>
                             </div>
                             <div class="col-md-6 mb-3">
-                                <label for="highestQualification">Select your qualification<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <select class="form-control" name="highestQualification" id="highestQualification" disabled>
-                                    @foreach ($highestQualification as $highest)
-                                    <option value='{{ $highest->qualificationName }}' {{ $getAstrologer['recordList'][0]['highestQualification'] == $highest->qualificationName ? 'selected' : '' }}>
-                                        {{ $highest->qualificationName }}
-                                    </option>
-                                    @endforeach
-                                    <!-- Add more categories as needed -->
-                                </select>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="degree">Degree / Diploma<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <select class="form-control" name="degree" id="degree" disabled>
-                                    @foreach ($qualifications as $qua)
-                                    <option value='{{ $qua->degreeName }}' {{ $getAstrologer['recordList'][0]['degree'] == $highest->degree ? 'selected' : '' }}>
-                                        {{ $qua->degreeName }}
-                                    </option>
-                                    @endforeach
-                                    <!-- Add more categories as needed -->
-                                </select>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="college">College/School/University name<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="text" value="{{ $getAstrologer['recordList'][0]['college']}}" id="college"
-                                    name="college" class="form-control rounded">
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="learnAstrology">From where did you learn Astrology?<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="text" value="{{ $getAstrologer['recordList'][0]['learnAstrology']}}"
-                                    id="learnAstrology" name="learnAstrology" class="form-control rounded">
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="instaProfileLink">Instagram profile link<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="text" value="{{ $getAstrologer['recordList'][0]['instaProfileLink']}}"
-                                    id="instaProfileLink" name="instaProfileLink" class="form-control rounded">
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="facebookProfileLink">Facebook profile link<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="text" value="{{ $getAstrologer['recordList'][0]['facebookProfileLink'] }}"
-                                    id="facebookProfileLink" name="facebookProfileLink" class="form-control rounded">
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="linkedInProfileLink">LinkedIn profile link<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="text" value="{{ $getAstrologer['recordList'][0]['linkedInProfileLink'] }}"
-                                    id="linkedInProfileLink" name="linkedInProfileLink" class="form-control rounded">
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="youtubeChannelLink">Youtube profile link<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="text" value="{{ $getAstrologer['recordList'][0]['youtubeChannelLink'] }}"
-                                    id="youtubeChannelLink" name="youtubeChannelLink" class="form-control rounded">
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="websiteProfileLink">Website profile link<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="text" value="{{ $getAstrologer['recordList'][0]['websiteProfileLink'] }}"
-                                    id="websiteProfileLink" name="websiteProfileLink" class="form-control rounded">
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label>Did anybody referred you?<span class="color-red font-weight-bold">*</span></label><br>
-                                <input type="radio" id="refer-yes" name="isAnyBodyRefer" value="1" {{ isset($getAstrologer['recordList'][0]['isAnyBodyRefer']) && $getAstrologer['recordList'][0]['isAnyBodyRefer'] == '1' ? 'checked' : '' }}> Yes
-                                <input type="radio" id="refer-no" name="isAnyBodyRefer" value="0" {{ isset($getAstrologer['recordList'][0]['isAnyBodyRefer']) && $getAstrologer['recordList'][0]['isAnyBodyRefer'] == '0' ? 'checked' : '' }}> No
-                            </div>
-                            
-                            <!-- Container for the referred person's name input with a dotted border -->
-                            <div id="refer-details-container" style="border: 2px dotted #000; padding: 15px; margin-bottom: 20px; {{ isset($getAstrologer['recordList'][0]['isAnyBodyRefer']) && $getAstrologer['recordList'][0]['isAnyBodyRefer'] == '1' ? '' : 'display: none;' }}">
-                                <div class="row">
-                                    <!-- Referred Person Name Input -->
-                                    <div class="col-md-12 mb-3">
-                                        <label for="referred-person-name">Name of the person who referred you</label>
-                                        <input type="text" id="referred-person-name" name="referedPerson" class="form-control" value="{{ isset($getAstrologer['recordList'][0]['referedPerson']) ? $getAstrologer['recordList'][0]['referedPerson'] : '' }}" {{ isset($getAstrologer['recordList'][0]['isAnyBodyRefer']) && $getAstrologer['recordList'][0]['isAnyBodyRefer'] == '1' ? '' : 'disabled' }}>
-                                    </div>
-                                </div>
-                            </div>
-
-                        </div>
-                        <div class="col-12 text-center">
-                            <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="previousStep('step3', 'step2')">Previous</a>
-                            <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="nextStep('step3', 'step4')">Next</a>
-                        </div>
-                    </div>
-                    <!-- Step 4 -->
-                    <div id="step4"
-                        class="categorycontent step-4 sychics-join-form position-relative border px-4 pb-4 step">
-                        <h2 class="py-3 text-center"><small class="font-weight-bold">Other Details</small>
-                        </h2>
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="minimumEarning">Minimum Earning Expection<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="text" value="{{ $getAstrologer['recordList'][0]['minimumEarning'] }}"
-                                    id="minimumEarning" name="minimumEarning" class="form-control rounded" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="maximumEarning">Maximum Earning Expection<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <input type="text" value="{{ $getAstrologer['recordList'][0]['maximumEarning'] }}"
-                                    id="maximumEarning" name="maximumEarning" class="form-control rounded" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="NoofforeignCountriesTravel">Number of the foreign countries you lived/travel
-                                    to?<span class="color-red font-weight-bold">*</span></label>
-                                <select class="form-control" name="NoofforeignCountriesTravel"
-                                    id="NoofforeignCountriesTravel">
-                                    @foreach ($countryTravel as $travel)
-                                    <option value="{{ $travel->NoOfCountriesTravell }}" {{ $getAstrologer['recordList'][0]['NoofforeignCountriesTravel'] == $travel->NoOfCountriesTravell ? 'selected' : '' }}>
-                                        {{ $travel->NoOfCountriesTravell }}
-                                    </option>
-                                    @endforeach
-                                    <!-- Add more categories as needed -->
-                                </select>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="currentlyworkingfulltimejob">Are you currently working a fulltime job?<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <select class="form-control" name="currentlyworkingfulltimejob"
-                                    id="currentlyworkingfulltimejob">
+                                <label for="currentlyworkingfulltimejob">Current working a fulltime job?<span class="color-red font-weight-bold">*</span></label>
+                                <select class="form-control" name="currentlyworkingfulltimejob" id="currentlyworkingfulltimejob">
                                     @foreach ($jobs as $working)
                                     <option value="{{ $working->workName }}" {{ $getAstrologer['recordList'][0]['currentlyworkingfulltimejob'] == $working->workName ? 'selected' : '' }}>
                                         {{ $working->workName }}
                                     </option>
                                     @endforeach
-                                    <!-- Add more categories as needed -->
                                 </select>
                             </div>
-                            <div class="col-md-6 mb-3">
+                            <div class="col-12 mb-3">
                                 <label for="loginBio">Long Bio<span class="color-red font-weight-bold">*</span></label>
-                                <textarea id="loginBio" oninput="countWords()" name="loginBio"
-                                    class="form-control rounded" required>{{ $getAstrologer['recordList'][0]['loginBio'] }}</textarea>
-                                    <small id="wordCount">0 words</small>
+                                <textarea id="loginBio" oninput="countWords()" name="loginBio" class="form-control rounded" rows="3" required>{{ $getAstrologer['recordList'][0]['loginBio'] }}</textarea>
+                                <small id="wordCount">0 words</small>
                             </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="goodQuality">What are some good qualities of perfect {{$professionTitle}}?<span
-                                        class="color-red font-weight-bold">*</span></label>
-                                <textarea id="goodQuality" name="goodQuality"
-                                    class="form-control rounded">{{ $getAstrologer['recordList'][0]['goodQuality'] }}</textarea>
+                            <div class="col-12 mb-3">
+                                <label>Did anybody referred you?<span class="color-red font-weight-bold">*</span></label><br>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" id="refer-yes" name="isAnyBodyRefer" value="1" {{ (isset($getAstrologer['recordList'][0]['isAnyBodyRefer']) && $getAstrologer['recordList'][0]['isAnyBodyRefer'] == '1') ? 'checked' : '' }}>
+                                    <label class="form-check-label" for="refer-yes">Yes</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" id="refer-no" name="isAnyBodyRefer" value="0" {{ (isset($getAstrologer['recordList'][0]['isAnyBodyRefer']) && $getAstrologer['recordList'][0]['isAnyBodyRefer'] == '0') ? 'checked' : '' }}>
+                                    <label class="form-check-label" for="refer-no">No</label>
+                                </div>
                             </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="biggestChallenge">What was the biggest challenge you faced and how did you
-                                    overcome it?<span class="color-red font-weight-bold">*</span></label>
-                                <textarea id="biggestChallenge" name="biggestChallenge"
-                                    class="form-control rounded">{{ $getAstrologer['recordList'][0]['biggestChallenge'] }}</textarea>
-                            </div>
-
-                            <div class="col-md-6 mb-3">
-                                <label for="whatwillDo">A customer is asking the same question repeatedly: what will you
-                                    do?<span class="color-red font-weight-bold">*</span></label>
-                                <textarea id="whatwillDo" name="whatwillDo"
-                                    class="form-control rounded">{{ $getAstrologer['recordList'][0]['whatwillDo'] }}</textarea>
+                            
+                            <div id="refer-details-container" class="col-12" style="border: 2px dashed #ddd; padding: 15px; margin-bottom: 20px; border-radius:10px; {{ (isset($getAstrologer['recordList'][0]['isAnyBodyRefer']) && $getAstrologer['recordList'][0]['isAnyBodyRefer'] == '1') ? '' : 'display: none;' }}">
+                                <label for="referred-person-name">Name of the person who referred you</label>
+                                <input type="text" id="referred-person-name" name="referedPerson" class="form-control" value="{{ $getAstrologer['recordList'][0]['referedPerson'] ?? '' }}" {{ (isset($getAstrologer['recordList'][0]['isAnyBodyRefer']) && $getAstrologer['recordList'][0]['isAnyBodyRefer'] == '1') ? '' : 'disabled' }}>
                             </div>
                         </div>
-                        <div class="col-12 text-center">
-                            <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="previousStep('step4', 'step3')">Previous</a>
-                            <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="nextStep('step4', 'step5')">Next</a>
+                        <div class="col-12 text-center mt-4">
+                            <button type="button" class="btn btn-outline-purple px-5 py-3 mr-2" onclick="previousStep('step3', 'step2')">Previous</button>
+                            <button type="button" class="btn btn-chat px-5 py-3" onclick="nextStep('step3', 'step4')">Continue to Bank</button>
                         </div>
                     </div>
 
 
 
                     <!--Bank Details -->
-                    <div id="step5"
-                        class="categorycontent step-5 sychics-join-form position-relative border px-4 pb-4 step">
-                        <h2 class="py-3 text-center"><small class="font-weight-bold">{{ucfirst($professionTitle)}} Sign Up - Bank Details</small>
-                        </h2>
+                    <div id="step4" class="profile-card p-4 step">
+                        <div class="step-header">
+                            <h2>Bank Details</h2>
+                            <p class="text-muted small">Your payout information for consultations.</p>
+                        </div>
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <label for="ifscCode">IFSC Code<span
@@ -621,11 +605,9 @@
                             </div>
 
                         </div>
-                        <div class="col-12 text-center">
-                            <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="previousStep('step5', 'step4')">Previous</a>
-                            <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="nextStep('step5', 'step6')">Next</a>
+                        <div class="col-12 text-center mt-4">
+                            <button type="button" class="btn btn-outline-purple px-5 py-3 mr-2" onclick="previousStep('step4', 'step3')">Previous</button>
+                            <button class="btn btn-chat px-5 py-3">Save Profile</button>
                         </div>
                     </div>
 
@@ -635,73 +617,27 @@
 
 
 
-                    {{-- Step 5 --}}
-                    <div id="step6"
-                        class="categorycontent step-6 sychics-join-form position-relative border px-4 pb-4 step">
-                        <h2 class="py-3 text-center"><small class="font-weight-bold">Your Availability</small>
-                        </h2>
-                        <div class="row">
-                            @php
-                            $daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-                            @endphp
-
-                            @foreach ($daysOfWeek as $index => $day)
-                            <div class="col-12 mb-3">
-                                <label>{{ $day }}</label>
-                                <input type="hidden" name="astrologerAvailability[{{ $index }}][day]"
-                                    value="{{ $day }}">
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <label for="{{ strtolower($day) }}-from">From Time</label>
-                                        <input type="time" id="{{ strtolower($day) }}-from"
-                                            name="astrologerAvailability[{{ $index }}][time][0][fromTime]"
-                                            class="form-control rounded" placeholder="From Time"
-                                            value="{{ isset($getAstrologer['recordList'][0]['astrologerAvailability'][$index]['time'][0]['fromTime']) ? date('H:i', strtotime($getAstrologer['recordList'][0]['astrologerAvailability'][$index]['time'][0]['fromTime'])) : '' }}">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label for="{{ strtolower($day) }}-to">To Time</label>
-                                        <input type="time" id="{{ strtolower($day) }}-to"
-                                            name="astrologerAvailability[{{ $index }}][time][0][toTime]"
-                                            class="form-control rounded" placeholder="To Time"
-                                            value="{{ isset($getAstrologer['recordList'][0]['astrologerAvailability'][$index]['time'][0]['toTime']) ? date('H:i', strtotime($getAstrologer['recordList'][0]['astrologerAvailability'][$index]['time'][0]['toTime'])) : '' }}">
-                                    </div>
-                                </div>
-                            </div>
-                            @endforeach
-                        </div>
-                        <div class="col-12 text-center">
-                            <a class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2"
-                                onclick="previousStep('step6', 'step5')">Previous</a>
-                            <button class="btn btn-chat btn-chat-lg font-weight-bold px-5 py-2 mt-2">Save</button>
-                        </div>
-                    </div>
                 </form>
             </div>
-            <div class="col-lg-6 sychics-join-info pt-lg-0 pt-5">
-                <h2><small class="font-weight-bold">BECOME "{{strtoupper($appname)}} VERIFIED" {{ucwords($professionTitle)}}</small></h2>
-                <p>
-                    {{$appname}}, one of the best online astrology portals gives you a chance to be a part of
-                    its community
-                    of best and top-notch {{ucfirst($professionTitle)}}s. Become a part of the team of {{ucfirst($professionTitle)}}s and offer your
-                    consultations to clients from all across the globe, &amp; create an online, personalized brand
-                    presence.
-                </p>
-                <div class="row py-2">
-                    <div class="col-sm-4 col-12 mb-sm-0 mb-3">
-                        <div class="border border-danger rounded text-center p-3 h-100">
-                            <img src="{{ asset('frontend/astrowaycdn/dashaspeaks/web/content/images/verified-icon.svg') }}"
-                                class="mb-1">
-                            <span class="d-block font-weight-bold">Verified Expert</span>
-                            <p class="mb-0">{{ucfirst($professionTitle)}}s</p>
+            <div class="col-lg-12">
+                <!-- Benefits Section -->
+                <div class="info-card mt-5">
+                    <div class="row text-center align-items-center">
+                        <div class="col-md-4 mb-3 mb-md-0 border-right border-white-50">
+                            <h4 class="font-weight-bold mb-1" style="font-size: 16px;">Verified Expert</h4>
+                            <p class="small text-white-50 mb-0">Join the top-notch team</p>
                         </div>
-                    </div>
-
-                    <div class="col-sm-4 col-12 mb-sm-0 mb-3">
-                        <div class="border border-danger rounded text-center p-3 h-100">
-                            <img src="{{ asset('frontend/astrowaycdn/dashaspeaks/web/content/images/24-availability-icon.svg') }}"
-                                class="mb-1">
-                            <span class="d-block font-weight-bold">24/7</span>
-                            <p class="mb-0">Availability</p>
+                        <div class="col-md-4 mb-3 mb-md-0 border-right border-white-50">
+                            <div class="verified-badge mx-auto py-2" style="max-width: 150px;">
+                                <img src="{{ asset('frontend/astrowaycdn/dashaspeaks/web/content/images/verified-icon.svg') }}" class="mb-2" height="25">
+                                <span class="d-block font-weight-bold small">YUVA Verified</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="verified-badge mx-auto py-2" style="max-width: 150px;">
+                                <img src="{{ asset('frontend/astrowaycdn/dashaspeaks/web/content/images/24-availability-icon.svg') }}" class="mb-2" height="25">
+                                <span class="d-block font-weight-bold small">24/7 Support</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -770,15 +706,13 @@
                 }
             });
 
-            // Validate bank account number and confirm bank account number (only for step 5)
-            if (currentStepId === 'step5') {
+            // Validate bank account number (only for step 4)
+            if (currentStepId === 'step4') {
                 var accountNumberValid = validateBankAccountNumber();
-               
-               
             }
 
-            if (currentStepId === 'step2') {
-                // Validate Aadhar No and Pan No for Step 2
+            if (currentStepId === 'step3') {
+                // Validate Aadhar No and Pan No for Step 3
                 var aadharField = document.getElementById('aadharNo');
                 if (aadharField && aadharField.value.trim().length !== 12) {
                     isValid = false;
@@ -813,9 +747,40 @@
             if (isValid && emailValid && mobileValid && countryCodeValid) {
                 document.getElementById(currentStepId).classList.remove('active');
                 document.getElementById(nextStepId).classList.add('active');
-            } else {
-                // Handle case where validation fails
+                
+                // Update Tracker UI
+                const currentTracker = document.getElementById('track-' + currentStepId);
+                const nextTracker = document.getElementById('track-' + nextStepId);
+                
+                if(currentTracker) {
+                    currentTracker.classList.add('completed');
+                    currentTracker.classList.remove('active');
+                }
+                if(nextTracker) {
+                    nextTracker.classList.add('active');
+                }
+                
+                window.scrollTo({ top: 0, behavior: 'smooth' });
             }
+        }
+
+        function previousStep(currentStepId, previousStepId) {
+            document.getElementById(currentStepId).classList.remove('active');
+            document.getElementById(previousStepId).classList.add('active');
+            
+            // Update Tracker UI
+            const currentTracker = document.getElementById('track-' + currentStepId);
+            const prevTracker = document.getElementById('track-' + previousStepId);
+            
+            if(currentTracker) {
+                currentTracker.classList.remove('active');
+            }
+            if(prevTracker) {
+                prevTracker.classList.add('active');
+                prevTracker.classList.remove('completed');
+            }
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
         // Function to validate URLs

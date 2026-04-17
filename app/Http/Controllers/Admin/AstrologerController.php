@@ -219,6 +219,62 @@ class AstrologerController extends Controller
         }
     }
 
+    public function getAstrologerCoupons(Request $req)
+    {
+        try {
+            if (Auth::guard('web')->check()) {
+                $page = $req->page ?? 1;
+                $paginationStart = ($page - 1) * $this->limit;
+                $searchString = $req->searchString ?? null;
+
+                $query = Astrologer::where('isDelete', false);
+                
+                if ($searchString) {
+                    $query->where(function ($q) use ($searchString) {
+                        $q->where('name', 'LIKE', '%' . $searchString . '%')
+                            ->orWhere('coupon_code', 'LIKE', '%' . $searchString . '%');
+                    });
+                }
+
+                $totalRecords = $query->count();
+                $astrologers = $query->orderBy('id', 'DESC')
+                    ->skip($paginationStart)
+                    ->take($this->limit)
+                    ->get();
+
+                $totalPages = ceil($totalRecords / $this->limit);
+                $start = ($this->limit * ($page - 1)) + 1;
+                $end = min(($this->limit * $page), $totalRecords);
+
+                return view('pages.astrologer-coupons', compact('astrologers', 'searchString', 'totalPages', 'totalRecords', 'start', 'end', 'page'));
+            } else {
+                return redirect('/admin/login');
+            }
+        } catch (Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function updateCouponApi(Request $req)
+    {
+        try {
+            if (Auth::guard('web')->check()) {
+                $astro = Astrologer::find($req->astro_id);
+                if ($astro) {
+                    $astro->coupon_code = $req->coupon_code;
+                    $astro->coupon_discount_percentage = $req->coupon_discount_percentage;
+                    $astro->update();
+                    return back()->with('success', 'Coupon updated successfully');
+                }
+                return back()->with('error', 'Astrologer not found');
+            } else {
+                return redirect('/admin/login');
+            }
+        } catch (Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
     public function deleteUser($id)
     {try {
         $this->path = env('API_URL');
@@ -240,6 +296,12 @@ class AstrologerController extends Controller
                 $astrologer = Astrologer::find($eid);
                 $astrologer->isVerified = !$astrologer->isVerified;
                 $astrologer->update();
+                
+                // Automatically generate coupon if verified
+                if ($astrologer->isVerified) {
+                    $astrologer->generateCouponCode();
+                }
+
                 $verifyStatus = $astrologer->isVerified ? 'Verified' : 'Unverified';
                 $astrologerName=$astrologer->name;
 
@@ -858,10 +920,8 @@ class AstrologerController extends Controller
                 'pancardNo' => 'required',
                 'ifscCode' => 'required',
                 'bankBranch'  => 'required',
-                 'bankName' => 'required',
+                'bankName' => 'required',
                 'accountNumber' => 'required',
-                'coupon_code' => 'nullable|unique:astrologers,coupon_code,'.$astrologer->id,
-                'coupon_discount_percentage' => 'nullable|numeric|min:0|max:100',
             ]);
 
             if ($validator->fails()) {
@@ -1007,8 +1067,6 @@ class AstrologerController extends Controller
                 $astrologer->premium_pack_discount = $req->premium_pack_discount;
                 $astrologer->instant_pack_mins = $req->instant_pack_mins;
                 $astrologer->instant_pack_discount = $req->instant_pack_discount;
-                $astrologer->coupon_code = $req->coupon_code;
-                $astrologer->coupon_discount_percentage = $req->coupon_discount_percentage ?? 0;
 
 
               // Handle dynamic documents
@@ -1235,8 +1293,6 @@ class AstrologerController extends Controller
                 'videoCallRate' => 'required',
                 'loginBio' => 'required',
                 'reportRate' => 'required',
-                'coupon_code' => 'nullable|unique:astrologers,coupon_code',
-                'coupon_discount_percentage' => 'nullable|numeric|min:0|max:100',
                 // 'confirmaccountNumber' => 'required|same:accountNumber',
 
             ]);
@@ -1363,8 +1419,6 @@ class AstrologerController extends Controller
             $astrologer->accountNumber = $req->accountNumber;
             $astrologer->upi = $req->upi;
             $astrologer->accountHolderName = $req->accountHolderName;
-            $astrologer->coupon_code = $req->coupon_code;
-            $astrologer->coupon_discount_percentage = $req->coupon_discount_percentage ?? 0;
 
             $documents = AstrologerDocument::query()->get();
             foreach ($documents as $document) {
@@ -1377,18 +1431,15 @@ class AstrologerController extends Controller
                 }
 
                 if ($req->hasFile($columnName)) {
-                    $docImage = base64_encode(file_get_contents($req->file($columnName)));
-                    if ($docImage) {
+                    $docFile = $req->file($columnName);
+                    $fileContent = file_get_contents($docFile->getRealPath());
+                    if ($fileContent) {
                         $time = Carbon::now()->timestamp;
-                        $destinationpath = 'public/storage/images/documents/';
-                        $imageName = $columnName . '_' . $userId . '_' . $time;
-                        $docPath = $destinationpath . $imageName . '.png';
-                        if (!File::exists(base_path($destinationpath))) {
-                            File::makeDirectory(base_path($destinationpath), 0777, true, true);
-                        }
-                        if (!file_exists(base_path($docPath))) {
-                            file_put_contents(base_path($docPath), base64_decode($docImage));
-                        }
+                        $imageName = $columnName . '_' . $userId . '_' . $time . '.' . $docFile->getClientOriginalExtension();
+                        
+                        // Use StorageHelper to handle upload (local/S3/DO/Google)
+                        $docPath = StorageHelper::uploadToActiveStorage($fileContent, $imageName, 'images/documents');
+                        
                         $astrologer->$columnName = $docPath;
                     }
                 }

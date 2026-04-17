@@ -53,9 +53,10 @@ class CallController extends Controller
         return view('frontend.astrologers.pages.astrologer-callpage', [
             'getUser' => $getUser,
             'callrequest' => $callrequest,
-            // 'getUserNotification' => $getUserNotification,
             'agoraAppIdValue' => $agoraAppIdValue,
-
+            'astrologerId' => $callrequest->astrologerId,
+            'call_type' => $callrequest->call_type,
+            'token' => $token,
         ]);
     }
 

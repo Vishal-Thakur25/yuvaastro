@@ -430,15 +430,13 @@ public function editAstrolgerCategoryApi(Request $request)
                     'image' => '',
                 ]);
                 if ($image) {
-                    if (Str::contains($image, 'storage')) {
-                        $path = $image;
-                    } else {
-                        $time = Carbon::now()->timestamp;
-                        $destinationpath = 'public/storage/images/';
-                        $imageName = 'pujaSubCategory_' . $pujaCategory->id;
-                        $path = $destinationpath . $imageName . $time . '.png';
-                        File::delete($path);
-                        file_put_contents($path, base64_decode($image));
+                    $time = Carbon::now()->timestamp;
+                    $imageName = 'pujaSubCategory_' . $pujaCategory->id . '_' . $time . '.png';
+                    
+                    try {
+                        $path = StorageHelper::uploadToActiveStorage(base64_decode($image), $imageName, 'images');
+                    } catch (\Exception $e) {
+                         return back()->with('error', $e->getMessage());
                     }
                 } else {
                     $path = null;
@@ -470,15 +468,25 @@ public function editAstrolgerCategoryApi(Request $request)
 
                 if ($PujaSubCategory) {
                     if ($image) {
-                        if (Str::contains($image, 'storage')) {
+                        if (Str::contains($image, 'storage') || Str::contains($image, 'http')) {
                             $path = $image;
                         } else {
                             $time = Carbon::now()->timestamp;
-                            $destinationpath = 'public/storage/images/';
-                            $imageName = 'PujaSubCategory_' . $request->filed_id;
-                            $path = $destinationpath . $imageName . $time . '.png';
-                            File::delete($PujaSubCategory->image);
-                            file_put_contents($path, base64_decode($image));
+                            $imageName = 'PujaSubCategory_' . $request->filed_id . '_' . $time . '.png';
+                            
+                            // Delete old image
+                            if ($PujaSubCategory->image) {
+                                $oldPath = public_path(str_replace('public/', '', $PujaSubCategory->image));
+                                if (file_exists($oldPath) && is_file($oldPath)) {
+                                    unlink($oldPath);
+                                }
+                            }
+
+                            try {
+                                $path = StorageHelper::uploadToActiveStorage(base64_decode($image), $imageName, 'images');
+                            } catch (\Exception $e) {
+                                return back()->with('error', $e->getMessage());
+                            }
                         }
                     } else {
                         $path = null;
@@ -617,15 +625,13 @@ public function editAstrolgerCategoryApi(Request $request)
                      'updated_at' => Carbon::now(),
                  ]);
                  if ($image) {
-                     if (Str::contains($image, 'storage')) {
-                         $path = $image;
-                     } else {
-                         $time = Carbon::now()->timestamp;
-                         $destinationpath = 'public/storage/images/';
-                         $imageName = 'courseCategory_' . $courseCategory->id;
-                         $path = $destinationpath . $imageName . $time . '.png';
-                         File::delete($path);
-                         file_put_contents($path, base64_decode($image));
+                     $time = Carbon::now()->timestamp;
+                     $imageName = 'courseCategory_' . $courseCategory->id . '_' . $time . '.png';
+                     
+                     try {
+                         $path = StorageHelper::uploadToActiveStorage(base64_decode($image), $imageName, 'images');
+                     } catch (\Exception $e) {
+                          return back()->with('error', $e->getMessage());
                      }
                  } else {
                      $path = null;
@@ -660,15 +666,25 @@ public function editAstrolgerCategoryApi(Request $request)
 
                 if ($courseCategory) {
                     if ($image) {
-                        if (Str::contains($image, 'storage')) {
+                        if (Str::contains($image, 'storage') || Str::contains($image, 'http')) {
                             $path = $image;
                         } else {
                             $time = Carbon::now()->timestamp;
-                            $destinationpath = 'public/storage/images/';
-                            $imageName = 'courseCategory_' . $request->filed_id;
-                            $path = $destinationpath . $imageName . $time . '.png';
-                            File::delete($courseCategory->image);
-                            file_put_contents($path, base64_decode($image));
+                            $imageName = 'courseCategory_' . $request->filed_id . '_' . $time . '.png';
+                            
+                            // Delete old image
+                            if ($courseCategory->image) {
+                                $oldPath = public_path(str_replace('public/', '', $courseCategory->image));
+                                if (file_exists($oldPath) && is_file($oldPath)) {
+                                    unlink($oldPath);
+                                }
+                            }
+
+                            try {
+                                $path = StorageHelper::uploadToActiveStorage(base64_decode($image), $imageName, 'images');
+                            } catch (\Exception $e) {
+                                return back()->with('error', $e->getMessage());
+                            }
                         }
                     } else {
                         $path = null;

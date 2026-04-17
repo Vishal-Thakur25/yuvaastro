@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use App\Models\UserModel\UserWallet;
 use App\Traits\InternalApiTrait;
+use App\Helpers\StorageHelper;
 
 class AstrologerController extends Controller
 {
@@ -79,13 +80,10 @@ class AstrologerController extends Controller
             $validator = Validator::make($request->all(), [
                 'contactNo' => 'required|unique:users,contactNo,' . $user->id,
                 'email' => 'required|email|unique:users,email,' . $user->id,
-                'dailyContribution' => 'required',
                 'languageKnown' => 'required',
                 'primarySkill' => 'required',
                 'allSkill' => 'required',
                 'mainSourceOfBusiness' => 'required',
-                'minimumEarning' => 'required',
-                'maximumEarning' => 'required',
                 'whyOnBoard' => 'required',
                 'whatsappNo' => 'required',
                 'aadharNo' => 'required',
@@ -100,38 +98,26 @@ class AstrologerController extends Controller
                 return redirect()->back()->withErrors($validator)->withInput();
             }
 
-            if (request('profileImage')) {
-                // Encode the new profile image
-                $profileImage = base64_encode(file_get_contents($request->file('profileImage')));
-            } else {
-                // No new profile image provided
-                $profileImage = null;
-            }
+            if ($request->hasFile('profileImage')) {
+                $file = $request->file('profileImage');
+                $time = Carbon::now()->timestamp;
+                $imageName = 'astrologer_' . ($request->id ?? 'new') . '_' . $time . '.' . $file->getClientOriginalExtension();
+                
+                $path = StorageHelper::uploadToActiveStorage(
+                    file_get_contents($file->getRealPath()), 
+                    $imageName, 
+                    'images'
+                );
 
-            if ($profileImage) {
-
-                if (Str::contains($profileImage, 'storage')) {
-                    $path = $profileImage;
-                } else {
-                    $time = Carbon::now()->timestamp;
-                    $destinationPath = 'public/storage/images/';
-                    $imageName = 'astrologer_' . $request->id . '_' . $time;
-                    $path = $destinationPath . $imageName . '.png';
-
-                    $isFile = explode('.', $path);
-                    if (!(file_exists($path) && count($isFile) > 1)) {
-                        file_put_contents($path, base64_decode($profileImage));
-                    }
-
-                    if (request('oldProfileImage')) {
-                        $oldImagePath = request('oldProfileImage');
-                        if (file_exists($oldImagePath)) {
-                            unlink($oldImagePath);
-                        }
+                // Handle existing image replacement
+                if ($request->has('oldProfileImage') && !empty($request->oldProfileImage)) {
+                    $oldPath = public_path(str_replace('public/', '', $request->oldProfileImage));
+                    if (file_exists($oldPath) && is_file($oldPath)) {
+                        unlink($oldPath);
                     }
                 }
             } else {
-                $path = request('oldProfileImage');
+                $path = $request->oldProfileImage;
             }
 
 
@@ -223,12 +209,15 @@ class AstrologerController extends Controller
                     }
 
                     if ($request->hasFile($inputName)) {
-                        $docImage = base64_encode(file_get_contents($request->file($inputName)));
+                        $file = $request->file($inputName);
                         $time = Carbon::now()->timestamp;
-                        $destinationpath = 'public/storage/images/documents/';
-                        $imageName = $inputName . '_' . $astrologer->id . $time;
-                        $docPath = $destinationpath . $imageName . '.png';
-                        file_put_contents($docPath, base64_decode($docImage));
+                        $imageName = $inputName . '_' . $astrologer->id . '_' . $time . '.' . $file->getClientOriginalExtension();
+                        
+                        $docPath = StorageHelper::uploadToActiveStorage(
+                            file_get_contents($file->getRealPath()), 
+                            $imageName, 
+                            'images/documents'
+                        );
                         $astrologer->$inputName = $docPath;
                     } elseif (!$request->hasFile($inputName) && $astrologer->$inputName) {
                         // Keep existing document if no new file uploaded

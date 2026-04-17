@@ -106,4 +106,18 @@ class DonationOptionController extends Controller
             'message' => 'Status updated successfully',
         ]);
     }
+
+    public function duplicate($id)
+    {
+        try {
+            $option = DonationOption::findOrFail($id);
+            $newOption = $option->replicate();
+            $newOption->title = $option->title . ' (Copy)';
+            $newOption->save();
+
+            return redirect()->back()->with('success', 'Donation option duplicated successfully. You can now edit the duplicate.');
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Error duplicating option: ' . $e->getMessage());
+        }
+    }
 }

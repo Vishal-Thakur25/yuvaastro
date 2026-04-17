@@ -62,7 +62,7 @@
 
                         </div>
                         <div class="col-12">
-                            <form class="font-14" method="post" id="orderForm" autocomplete="off">
+                             <form class="font-14" method="POST" id="orderForm" action="javascript:void(0);" onsubmit="return false;" autocomplete="off">
                                 <input type="hidden" name="astrologer_id" value="<?php echo e($astrologer->id ?? ''); ?>">
                                 <input type="hidden" name="orderAddressId" value="0">
                                 <input type="hidden" name="pujaId" value="<?php echo e($PujaDetails->id); ?>">
@@ -501,10 +501,22 @@ $(document).ready(function () {
                                 } else if(response.redirect) {
                                     window.location.href = response.redirect;
                                 } else {
-                                    toastr.success('Puja Ordered Successfully');
-                                    setTimeout(function() {
-                                        window.location.href = '<?php echo e(route('front.home')); ?>';
-                                    }, 2000);
+                                    <?php if(isset($isGroup) && $isGroup): ?>
+                                        Swal.fire({
+                                            title: 'Participated!',
+                                            text: 'You have participated!! Our team will connect with you soon',
+                                            icon: 'success',
+                                            confirmButtonColor: '#3e2a5e',
+                                            confirmButtonText: 'Great!'
+                                        }).then((result) => {
+                                            window.location.href = '<?php echo e(route('front.home')); ?>';
+                                        });
+                                    <?php else: ?>
+                                        toastr.success('Puja Ordered Successfully');
+                                        setTimeout(function() {
+                                            window.location.href = '<?php echo e(route('front.home')); ?>';
+                                        }, 2000);
+                                    <?php endif; ?>
                                 }
                             },
                             error: function(xhr) {

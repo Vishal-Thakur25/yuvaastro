@@ -368,9 +368,9 @@ Route::post('chatRequest/rejectChatRequest', [ChatRequestController::class, 'rej
 Route::post('chatRequest/endLiveChat', [ChatRequestController::class, 'endLiveChatrequest']);
 Route::post('chatRequest/addIntakeForm', [ChatRequestController::class, 'intakeForm'])->name('api.intakeForm');
 Route::post('chatRequest/getIntakeForm', [ChatRequestController::class, 'getUserIntakForm'])->name('api.getUserIntakForm');
-Route::post('checkChatSessionAvailable', [ChatRequestController::class, 'checkChatSessionTaken'])->name('api.checkChatSessionTaken');
-Route::post('checkCallSessionAvailable', [ChatRequestController::class, 'checkCallSessionTaken'])->name('api.checkCallSessionTaken');
-Route::post('checkFreeSessionAvailable', [ChatRequestController::class, 'checkFreeSessionAvailable']);
+Route::match(['get', 'post'], 'checkChatSessionAvailable', [ChatRequestController::class, 'checkChatSessionTaken'])->name('api.checkChatSessionTaken');
+Route::match(['get', 'post'], 'checkCallSessionAvailable', [ChatRequestController::class, 'checkCallSessionTaken'])->name('api.checkCallSessionTaken');
+Route::match(['get', 'post'], 'checkFreeSessionAvailable', [ChatRequestController::class, 'checkFreeSessionAvailable']);
 Route::post('firebase/custom-token', [ChatRequestController::class, 'generateFirebaseCustomToken'])->name('api.firebaseCustomToken');
 
 // For toptup

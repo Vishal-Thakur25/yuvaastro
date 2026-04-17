@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use App\Helpers\StorageHelper;
 
 class AstrologerAssistantController extends Controller
 {
@@ -73,15 +74,21 @@ class AstrologerAssistantController extends Controller
                 'modifiedBy' => $id,
             ]);
             if ($req->profile) {
-                $time = Carbon::now()->timestamp;
-                if (Str::contains($req->profile, 'storage')) {
+                if (Str::contains($req->profile, 'storage') || Str::contains($req->profile, 'http')) {
                     $path = $req->profile;
                 } else {
-                    $destinationpath = 'public/storage/images/';
-                    $imageName = 'astrologerAssistant_' . $astrologerAssistant->id . $time;
-                    $path = $destinationpath . $imageName;
-                    File::delete($path);
-                    file_put_contents($path, base64_decode($req->profile));
+                    $time = Carbon::now()->timestamp;
+                    $imageName = 'astrologerAssistant_' . $astrologerAssistant->id . '_' . $time . '.png';
+                    
+                    try {
+                        $path = StorageHelper::uploadToActiveStorage(
+                            base64_decode($req->profile), 
+                            $imageName, 
+                            'images'
+                        );
+                    } catch (\Exception $e) {
+                        return response()->json(['error' => $e->getMessage(), 'status' => 500], 500);
+                    }
                 }
             } else {
                 $path = null;
@@ -206,18 +213,33 @@ class AstrologerAssistantController extends Controller
             $astrologerAssistant = AstrologerAssistant::find($req->id);
 
             if ($req->profile) {
-                if (Str::contains($req->profile, 'storage')) {
+                if (Str::contains($req->profile, 'storage') || Str::contains($req->profile, 'http')) {
                     $path = $req->profile;
                 } else {
                     $time = Carbon::now()->timestamp;
-                    $destinationpath = 'public/storage/images/';
-                    $imageName = 'astrologerAssistant_' . $req->id . $time;
-                    $path = $destinationpath . $imageName . '.png';
-                    File::delete($astrologerAssistant->profile);
-                    file_put_contents($path, base64_decode($req->profile));
+                    $imageName = 'astrologerAssistant_' . $req->id . '_' . $time . '.png';
+                    
+                    // Old image deletion
+                    if ($astrologerAssistant->profile) {
+                        // Assuming local path for deletion, cloud is handled by StorageHelper if needed
+                        $oldPath = public_path(str_replace('public/', '', $astrologerAssistant->profile));
+                        if (file_exists($oldPath) && is_file($oldPath)) {
+                            unlink($oldPath);
+                        }
+                    }
+
+                    try {
+                        $path = StorageHelper::uploadToActiveStorage(
+                            base64_decode($req->profile), 
+                            $imageName, 
+                            'images'
+                        );
+                    } catch (\Exception $e) {
+                        return response()->json(['error' => $e->getMessage(), 'status' => 500], 500);
+                    }
                 }
             } else {
-                $path = null;
+                $path = $astrologerAssistant->profile;
             }
             if ($astrologerAssistant) {
                 $astrologerAssistant->astrologerId = $req->astrologerId;

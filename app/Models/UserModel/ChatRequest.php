@@ -30,72 +30,42 @@ class ChatRequest extends Model
     public $appends = ['deduction', 'chatRate'];
     public function getDeductionAttribute($val)
     {
-        /*
-        $usdtoinrvalue=convertusdtoinr($this->attributes['deduction'],$this->inr_usd_conversion_rate?:1);
-        $country = '';
-        if(authcheck() || Auth::guard('api')->user()){
-            $authCountry = isset(authcheck()['country'])?authcheck()['country']:Auth::guard('api')->user()->country;
-            $country = strtolower($authCountry) == 'india' ? 'india' : 'international';
-        }
-        elseif(astroauthcheck()){
-            $astroCountry = isset(astroauthcheck()['country'])?astroauthcheck()['country']:Auth::guard('api')->user()->country;
-            $country = strtolower($astroCountry) == 'india' ? 'india' : 'international';
-        }elseif(Auth::guard('web')->user()){
-            $country = strtolower('India') == 'india' ? 'india' : 'international';
-        }
-        return ($country=='india'?$usdtoinrvalue:$this->attributes['deduction']);
-        */
-
-        $usdtoinrvalue = convertinrtousd($this->attributes['deduction'], $this->inr_usd_conversion_rate ?: 1);
-        $country = '';
-        if (authcheck() || Auth::guard('api')->user()) {
-            $authCountryCode = isset(authcheck()['countryCode']) ? authcheck()['countryCode'] : Auth::guard('api')->user()->countryCode;
+        $usdtoinrvalue = convertinrtousd($this->attributes['deduction'] ?? 0, $this->inr_usd_conversion_rate ?: 1);
+        $country = 'india';
+        $user = authcheck() ?: Auth::guard('api')->user();
+        
+        if ($user) {
+            $authCountryCode = $user->countryCode ?? '';
             $country = strtolower($authCountryCode) == '+91' ? 'india' : 'international';
-        } elseif (astroauthcheck()) {
-            $astroCountryCode = isset(astroauthcheck()['countryCode']) ? astroauthcheck()['countryCode'] : Auth::guard('api')->user()->countryCode;
-            $country = strtolower($astroCountryCode) == '+91' ? 'india' : 'international';
         } elseif (Auth::guard('web')->user()) {
-            $country = strtolower('India') == 'india' ? 'india' : 'international';
+            $country = 'india';
         }
-        $amount = $country != 'india' ? $usdtoinrvalue : $this->attributes['deduction'];
+
+        $amount = $country != 'india' ? $usdtoinrvalue : ($this->attributes['deduction'] ?? 0);
+        
         if (systemflag('walletType') == 'Coin') {
-            $amount = $country != 'india' ? convertusdtocoin($usdtoinrvalue)  : convertinrtocoin($this->attributes['deduction']);
+            $amount = $country != 'india' ? convertusdtocoin($usdtoinrvalue) : convertinrtocoin($this->attributes['deduction'] ?? 0);
         }
         return $amount;
     }
 
     public function getChatRateAttribute($val)
     {
-        /*
-        $usdtoinrvalue=convertusdtoinr($this->attributes['chatRate'],$this->inr_usd_conversion_rate?:1);
-        $country = '';
-        if(authcheck() || Auth::guard('api')->user()){
-            $authCountry = isset(authcheck()['country'])?authcheck()['country']:Auth::guard('api')->user()->country;
-            $country = strtolower($authCountry) == 'india' ? 'india' : 'international';
-        }
-        elseif(astroauthcheck()){
-            $astroCountry = isset(astroauthcheck()['country'])?astroauthcheck()['country']:Auth::guard('api')->user()->country;
-            $country = strtolower($astroCountry) == 'india' ? 'india' : 'international';
-        }elseif(Auth::guard('web')->user()){
-            $country = strtolower('India') == 'india' ? 'india' : 'international';
-        }
-        return ($country=='india'?$usdtoinrvalue:$this->attributes['chatRate']);
-        */
+        $usdtoinrvalue = convertinrtousd($this->attributes['chatRate'] ?? 0, $this->inr_usd_conversion_rate ?: 1);
+        $country = 'india';
+        $user = authcheck() ?: Auth::guard('api')->user();
 
-        $usdtoinrvalue = convertinrtousd($this->attributes['chatRate'], $this->inr_usd_conversion_rate ?: 1);
-        $country = '';
-        if (authcheck() || Auth::guard('api')->user()) {
-            $authCountryCode = isset(authcheck()['countryCode']) ? authcheck()['countryCode'] : Auth::guard('api')->user()->countryCode;
+        if ($user) {
+            $authCountryCode = $user->countryCode ?? '';
             $country = strtolower($authCountryCode) == '+91' ? 'india' : 'international';
-        } elseif (astroauthcheck()) {
-            $astroCountryCode = isset(astroauthcheck()['countryCode']) ? astroauthcheck()['countryCode'] : Auth::guard('api')->user()->countryCode;
-            $country = strtolower($astroCountryCode) == '+91' ? 'india' : 'international';
         } elseif (Auth::guard('web')->user()) {
-            $country = strtolower('India') == 'india' ? 'india' : 'international';
+            $country = 'india';
         }
-          $amount = $country != 'india' ? $usdtoinrvalue : $this->attributes['chatRate'];
+
+        $amount = $country != 'india' ? $usdtoinrvalue : ($this->attributes['chatRate'] ?? 0);
+        
         if (systemflag('walletType') == 'Coin') {
-            $amount = $country != 'india' ? convertusdtocoin($usdtoinrvalue)  : convertinrtocoin($this->attributes['chatRate']);
+            $amount = $country != 'india' ? convertusdtocoin($usdtoinrvalue) : convertinrtocoin($this->attributes['chatRate'] ?? 0);
         }
         return $amount;
     }

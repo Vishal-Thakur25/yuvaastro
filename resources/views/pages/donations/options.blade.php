@@ -60,6 +60,9 @@
                                         data-tw-target="#edit-modal">
                                         <i data-lucide="check-square" class="w-4 h-4 mr-1"></i> Edit
                                     </a>
+                                    <a class="flex items-center mr-3 text-primary" href="{{ route('donation-options.duplicate', $option->id) }}">
+                                        <i data-lucide="copy" class="w-4 h-4 mr-1"></i> Duplicate
+                                    </a>
                                     <a class="flex items-center text-danger" href="javascript:;"
                                         onclick="deleteOption({{ $option->id }})" data-tw-toggle="modal"
                                         data-tw-target="#delete-modal">

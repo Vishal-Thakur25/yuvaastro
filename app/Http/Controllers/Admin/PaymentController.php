@@ -1014,6 +1014,7 @@ public function preparePaymentData($orderId, $amount, $txnId, $paymentGateway,$p
 
          $pendingAstromallOrder = $this->completePendingAstromallCheckoutFromSession();
          $pendingPujaOrder = $this->completePendingPujaCheckoutFromSession();
+         $isGroupPuja = $pendingPujaOrder['isGroup'] ?? false;
          
          $lastPayment = Payment::where('userId', $user['id'])->latest()->first();
          if ($lastPayment && $lastPayment->payment_for == 'donation') {
@@ -1026,7 +1027,7 @@ public function preparePaymentData($orderId, $amount, $txnId, $paymentGateway,$p
                 : (astroauthcheck() ? route('front.getAstrologerWallet') : route('front.getMyWallet'));
          }
 
-         return view('payment.payment-success', compact('payment', 'paymentcall', 'redirectUrl', 'pendingAstromallOrder', 'pendingPujaOrder'));
+         return view('payment.payment-success', compact('payment', 'paymentcall', 'redirectUrl', 'pendingAstromallOrder', 'pendingPujaOrder', 'isGroupPuja'));
    }
 
    private function completePendingAstromallCheckoutFromSession(): array
@@ -1173,7 +1174,7 @@ public function preparePaymentData($orderId, $amount, $txnId, $paymentGateway,$p
       $pendingCheckout = session('pujaOrderRequest');
 
       if (!$pendingCheckout || !authcheck()) {
-         return ['success' => false];
+         return ['success' => false, 'isGroup' => false];
       }
 
       try {
@@ -1251,11 +1252,13 @@ public function preparePaymentData($orderId, $amount, $txnId, $paymentGateway,$p
          return [
             'success' => true,
             'orderId' => $result->id,
+            'isGroup' => isset($pendingCheckout['group_puja_id']) && $pendingCheckout['group_puja_id'] > 0,
          ];
       } catch (\Throwable $e) {
          return [
             'success' => false,
             'message' => $e->getMessage(),
+            'isGroup' => isset($pendingCheckout['group_puja_id']) && $pendingCheckout['group_puja_id'] > 0,
          ];
       }
    }

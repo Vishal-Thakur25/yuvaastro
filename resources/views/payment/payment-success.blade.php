@@ -17,6 +17,9 @@ $configData = configItem();
     <!-- Load load bootstrap and fontawesome -->
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <!-- SweetAlert2 -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <!-- /Load load bootstrap and fontawesome -->
 </head>
 <!-- /Head End -->
@@ -63,9 +66,22 @@ $configData = configItem();
         let countdown = 5;
         const countdownElement = document.getElementById("countdown");
 
+        @if(!empty($isGroupPuja) && !empty($pendingPujaOrder['success']))
+            countdown = 10; // Give user more time to see the modal
+            Swal.fire({
+                title: 'Participated!',
+                text: 'You have participated!! Our team will connect with you soon',
+                icon: 'success',
+                confirmButtonColor: '#3e2a5e',
+                confirmButtonText: 'Great!'
+            });
+        @endif
+
         const timer = setInterval(() => {
             countdown--;
-            countdownElement.textContent = countdown;
+            if (countdownElement) {
+                countdownElement.textContent = countdown;
+            }
             if (countdown <= 0) {
                 clearInterval(timer);
                 window.location.href = "<?= $redirectUrl ?>";

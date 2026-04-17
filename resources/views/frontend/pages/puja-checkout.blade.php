@@ -501,10 +501,22 @@ $(document).ready(function () {
                                 } else if(response.redirect) {
                                     window.location.href = response.redirect;
                                 } else {
-                                    toastr.success('Puja Ordered Successfully');
-                                    setTimeout(function() {
-                                        window.location.href = '{{ route('front.home') }}';
-                                    }, 2000);
+                                    @if(isset($isGroup) && $isGroup)
+                                        Swal.fire({
+                                            title: 'Participated!',
+                                            text: 'You have participated!! Our team will connect with you soon',
+                                            icon: 'success',
+                                            confirmButtonColor: '#3e2a5e',
+                                            confirmButtonText: 'Great!'
+                                        }).then((result) => {
+                                            window.location.href = '{{ route('front.home') }}';
+                                        });
+                                    @else
+                                        toastr.success('Puja Ordered Successfully');
+                                        setTimeout(function() {
+                                            window.location.href = '{{ route('front.home') }}';
+                                        }, 2000);
+                                    @endif
                                 }
                             },
                             error: function(xhr) {

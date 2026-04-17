@@ -43,9 +43,7 @@
             transform: scale(1.05) !important;
         }
 
-        #intake.modal .modal-body {
-            padding: 2.5rem !important;
-        }
+     
 
         #intake.modal .form-group label {
             font-weight: 700 !important;
@@ -138,6 +136,19 @@
             display: none !important;
         }
 
+        #intake.modal .modal-dialog {
+            max-width: 850px !important;
+            top:5.5rem !important;
+        }
+
+        #intake.modal .col-md-6 {
+            padding-bottom: 5px !important;
+        }
+
+        #intake.modal .form-group {
+            margin-bottom: 0.8rem !important;
+        }
+
         /* Action Buttons */
         #intake.modal #intakeBtn {
             background: #613994 !important; /* Theme Purple */
@@ -172,6 +183,11 @@ $session = new Session();
 $token = $session->get('token');
 
 ?>
+
+<script>
+    var isAuthenticated = <?php echo json_encode(authcheck() ? true : false, 15, 512) ?>;
+</script>
+
 <style>
 
 
@@ -818,7 +834,7 @@ $token = $session->get('token');
         min-width: 88px;
         padding: 0.7rem 1rem;
         border: 1px solid rgba(91, 43, 134, 0.18);
-        background: #fff;
+        background: #fff !important;
         color: #4a3560;
         font-size: 13px;
         font-weight: 700;
@@ -831,7 +847,7 @@ $token = $session->get('token');
     .call-list-page #callintake .btn-group-toggle .btn-light.active,
     .call-list-page #callintake .btn-group-toggle .btn-light:hover,
     .call-list-page #callintake .btn-group-toggle .btn-light:focus {
-        background: var(--theme-purple-dark);
+        background: var(--theme-purple-dark) !important;
         border-color: var(--theme-purple-dark);
         color: #fff;
         box-shadow: 0 14px 28px rgba(91, 43, 134, 0.16);
@@ -1091,6 +1107,7 @@ $token = $session->get('token');
         .call-list-page #callintake .modal-dialog {
             margin: 0.45rem auto;
             padding: 0.2rem;
+            max-width: 850px !important;
         }
 
         .call-list-page #callintake .modal-content {
@@ -1165,7 +1182,7 @@ $token = $session->get('token');
 
 <div class="modal fade rounded mt-2 mt-md-5 " id="callintake" tabindex="-1" role="dialog"
     aria-labelledby="myLargeModalLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
-    <div class="modal-dialog modal-md modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
 
@@ -1719,7 +1736,7 @@ $randomAstrologer = DB::table('astrologers')
 <?php if(Auth::check()): ?>
 <div class="modal fade rounded mt-2 mt-md-5 " id="intake" tabindex="-1" role="dialog"
     aria-labelledby="myLargeModalLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
-    <div class="modal-dialog modal-md modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <?php if($isFreeAvailable == true): ?>
@@ -1919,7 +1936,7 @@ $randomAstrologer = DB::table('astrologers')
                                                 </button>
                                                 <button type="submit"
                                                     class="btn btn-block"
-                                                    id="intakeBtn">Start Call</button>
+                                                    id="intakeBtn">Start Chat</button>
                                             </div>
                                         </div>
                                     </div>
@@ -2318,8 +2335,38 @@ $apikey = DB::table('systemflag')->where('name', 'googleMapApiKey')->first();
 
     $(document).ready(function() {
 
+        // Resume pending intake after login
+        var pendingIntake = localStorage.getItem('pending_intake');
+        if (pendingIntake && isAuthenticated) {
+            localStorage.removeItem('pending_intake');
+            var obj = JSON.parse(pendingIntake);
+            
+            selectedAstrologerId = obj.astrologerId;
+            selectedCallType = obj.callType;
+            selectedAstroCharge = obj.astroCharge;
 
-        // <?php if($getAstrologer): ?>
+            var formSelector = obj.type === 'call' ? '#callintakeForm' : '#intakeForm';
+            var modalSelector = obj.type === 'call' ? '#callintake' : '#intake';
+            var btnSelector = obj.type === 'call' ? '#callintakeBtn' : '#intakeBtn';
+
+            // Populate form
+            var params = new URLSearchParams(obj.data);
+            params.forEach((value, key) => {
+                var field = $(formSelector + ' [name="' + key + '"]');
+                if (field.is(':radio')) {
+                    $(formSelector + ' [name="' + key + '"][value="' + value + '"]').prop('checked', true).parent().addClass('active');
+                } else {
+                    field.val(value);
+                }
+            });
+
+            $(modalSelector).modal('show');
+            
+            // Auto-submit after a short delay for better UX
+            setTimeout(function() {
+                $(btnSelector).click();
+            }, 1000);
+        }
         
 
         $(document).on('click', '.btn-audio-call', function(e) {
@@ -2380,11 +2427,25 @@ $apikey = DB::table('systemflag')->where('name', 'googleMapApiKey')->first();
             // Manually trigger the modal (since stopPropagation prevents data-toggle)
             $('#intake').modal('show');
         });
-        <?php endif; ?>
 
 
         $('#callintakeBtn').click(function(e) {
             e.preventDefault();
+
+            if (!isAuthenticated) {
+                var formData = $('#callintakeForm').serialize();
+                var pendingObj = {
+                    type: 'call',
+                    data: formData,
+                    astrologerId: selectedAstrologerId,
+                    callType: selectedCallType,
+                    astroCharge: selectedAstroCharge
+                };
+                localStorage.setItem('pending_intake', JSON.stringify(pendingObj));
+                $('#callintake').modal('hide');
+                $('#loginSignUp').modal('show');
+                return;
+            }
 
             var form = document.getElementById('callintakeForm');
             if (form.checkValidity() === false) {
@@ -2511,6 +2572,20 @@ $apikey = DB::table('systemflag')->where('name', 'googleMapApiKey')->first();
 
         $('#intakeBtn').click(function(e) {
             e.preventDefault();
+
+            if (!isAuthenticated) {
+                var formData = $('#intakeForm').serialize();
+                var pendingObj = {
+                    type: 'chat',
+                    data: formData,
+                    astrologerId: selectedAstrologerId,
+                    astroCharge: selectedAstroCharge
+                };
+                localStorage.setItem('pending_intake', JSON.stringify(pendingObj));
+                $('#intake').modal('hide');
+                $('#loginSignUp').modal('show');
+                return;
+            }
 
             var form = document.getElementById('intakeForm');
             if (form.checkValidity() === false) {

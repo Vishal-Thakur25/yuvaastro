@@ -97,11 +97,11 @@ class CallRequestController extends Controller
 public function addCallRequest(Request $req)
     {
         try {
-            if (!Auth::guard('api')->user()) {
+            $user = $this->resolveApiUser($req);
+            if (!$user) {
                 return response()->json(['error' => 'Unauthorized', 'status' => 401], 401);
-            } else {
-                $id = Auth::guard('api')->user()->id;
             }
+            $id = $user->id;
 
             $data = $req->only(
                 'astrologerId',
@@ -1665,7 +1665,10 @@ public function storeCallRecording(Request $req)
 
             DB::table('callrequest')
                 ->where('id', $request->callId)
-                ->update(['call_duration' => $call->call_duration + $request->call_duration]);
+                ->update([
+                    'call_duration' => $call->call_duration + $request->call_duration,
+                    'updated_at' => Carbon::now(),
+                ]);
 
             $firebaseProjectId = DB::table('systemflag')->where('name', 'firebaseprojectId')->select('value')->first();
 
