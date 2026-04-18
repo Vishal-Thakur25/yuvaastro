@@ -414,7 +414,7 @@ $call_type = request()->query('call_type');
                 },
                 onLeaveRoom: () => { 
                     console.log('Zegocloud leave'); 
-                    endCall(); 
+                    endCall('Zego-onLeaveRoom'); 
                 },
                 onUserJoin: (users) => {
                     console.log('Remote user joined room:', users);
@@ -422,7 +422,7 @@ $call_type = request()->query('call_type');
                 onUserLeave: (users) => {
                     console.log('Remote user left room:', users);
                     // End call if other user leaves
-                    setTimeout(() => { if (zegoJoined) endCall(); }, 2000);
+                    setTimeout(() => { if (zegoJoined) endCall('Zego-onUserLeave'); }, 2000);
                 }
             });
         } catch (error) {
@@ -457,9 +457,9 @@ $call_type = request()->query('call_type');
     function syncTimerWithServer(updatedAt) {
         $.get("{{ route('front.getDateTime') }}", function(serverTime) {
             try {
-                // Ensure browser compatible date format
-                const now = new Date(serverTime.replace(/-/g, "/")).getTime();
-                const start = new Date(updatedAt.replace(/-/g, "/")).getTime();
+                // Ensure browser compatible date format (ISO 8601)
+                const now = new Date(serverTime).getTime();
+                const start = new Date(new Date(updatedAt.replace(/-/g, "/")).toISOString()).getTime();
                 const elapsed = Math.floor((now - start) / 1000);
                 
                 remainingTime = callDuration - elapsed;
@@ -485,8 +485,9 @@ $call_type = request()->query('call_type');
             if (remainingTime > 0) {
                 remainingTime--;
                 updateTimerUI();
-            } else {
-                endCall();
+            } else if (remainingTime <= 0 && timerStarted) {
+                // Only end if it was already running and reached 0
+                endCall('Timer-Countdown');
             }
         }, 1000);
         setupFirebaseListener();
@@ -504,6 +505,11 @@ $call_type = request()->query('call_type');
             db.collection('updatecall').doc("{{ $callId }}").onSnapshot((doc) => {
                 if (doc.exists) {
                     const data = doc.data();
+                    if (data.status === 'Ended' && timerStarted) {
+                        console.log("Call ended by user (Firebase signal)");
+                        endCall('Firebase-Signal');
+                        return;
+                    }
                     if (data.duration > callDuration) {
                         remainingTime += (data.duration - callDuration);
                         callDuration = data.duration;
@@ -514,8 +520,9 @@ $call_type = request()->query('call_type');
         }
     }
 
-    async function endCall() {
+    async function endCall(source = 'unknown') {
         if (callEnded) return;
+        console.log('--- END CALL TRIGGERED --- Source:', source);
         callEnded = true;
         clearInterval(timerInterval);
         clearInterval(statusCheckInterval);
@@ -544,7 +551,7 @@ $call_type = request()->query('call_type');
     function showError(m) { alert(m); }
     function toggleMic() { if (localTracks.audioTrack) { localTracks.audioTrack.setEnabled(!localTracks.audioTrack.enabled); $("#mic-icon i").toggleClass('fa-microphone fa-microphone-slash'); } }
     function toggleVideo() { if (localTracks.videoTrack) { localTracks.videoTrack.setEnabled(!localTracks.videoTrack.enabled); $("#video-icon i").toggleClass('fa-video fa-video-slash'); if (!localTracks.videoTrack.enabled) $("#local-avatar").show(); else $("#local-avatar").hide(); } }
-    window.addEventListener('beforeunload', () => { if (!callEnded) endCall(); });
+    window.addEventListener('beforeunload', () => { if (!callEnded) endCall('Page-Unload'); });
 
     function setupLayoutControls() {
         $('button.mode-switch').click(() => $('body').toggleClass('dark'));

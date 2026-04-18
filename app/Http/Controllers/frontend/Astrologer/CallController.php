@@ -64,7 +64,11 @@ class CallController extends Controller
     {
         $callId = $request->query('callId');
 
-        $call =DB::table('callrequest')->where('id',$callId)->first();
+        $call = DB::table('callrequest')->where('id', $callId)->first();
+
+        if ($call) {
+            $call->updated_at = \Carbon\Carbon::parse($call->updated_at)->toIso8601String();
+        }
 
         return response()->json(['call' => $call]);
     }

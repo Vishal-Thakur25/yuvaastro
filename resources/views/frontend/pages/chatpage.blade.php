@@ -1199,7 +1199,7 @@ main.content.chat-page-shell {
             const writeMessage = () => {
                 const chatRef = firestore.collection('chats').doc(firebaseChatThreadId).collection('userschat').doc(
                     receiverId).collection('messages');
-                const timestamp = new Date();
+                const timestamp = firebase.firestore.FieldValue.serverTimestamp();
                 const messageId = chatRef.doc().id;
 
                 return chatRef.doc(messageId).set({
@@ -1425,7 +1425,7 @@ main.content.chat-page-shell {
             const messageElement = document.createElement('div');
             messageElement.classList.add('chat-message');
 
-            const timestamp = message.createdAt.toDate();
+            const timestamp = message.createdAt ? message.createdAt.toDate() : new Date();
             const formattedTime = timestamp.toLocaleTimeString('en-US', {
                 hour: 'numeric',
                 minute: '2-digit'
@@ -1433,7 +1433,7 @@ main.content.chat-page-shell {
 
 
 
-            var newupdateTime = new Date("{{ $chatrequest->updated_at }}").toLocaleString('en-US', {
+            var newupdateTime = new Date("{{ \Carbon\Carbon::parse($chatrequest->updated_at)->toIso8601String() }}").toLocaleString('en-US', {
                 year: 'numeric',
                 month: '2-digit',
                 day: '2-digit',
@@ -1575,12 +1575,13 @@ main.content.chat-page-shell {
         if (isWaitingForAcceptance) {
             return;
         }
-        let updateTime = new Date("{{ $chatrequest->updated_at }}").getTime();
-        let chatDuration = {{ $chatrequest->chat_duration }};
-        let serverTime = remainingTime = '';
+        let updateTime = new Date("{{ \Carbon\Carbon::parse($chatrequest->updated_at)->toIso8601String() }}").getTime();
+        let chatDuration = parseInt("{{ $chatrequest->chat_duration }}") || 0;
+        let serverTime;
+        let remainingTime;
         // Fetch server time and then start the timer
         $.get("{{ route('front.getDateTime') }}", function(response) {
-            // Assuming the response contains the server time in 'Y-m-d H:i:s' format
+            // response is now in ISO 8601 format
             serverTime = new Date(response).getTime();
 
             // Calculate elapsed time and remaining time
@@ -1592,10 +1593,20 @@ main.content.chat-page-shell {
                 remainingTime = 0;
             }
 
+            if (timerInterval) clearInterval(timerInterval);
+            setupFirebaseListener();
             startTimer();
 
         }).fail(function() {
-            console.error("Error fetching server time");
+            console.error("Error fetching server time, falling back to local time");
+            serverTime = new Date().getTime();
+            let elapsedTime = Math.floor((serverTime - updateTime) / 1000);
+            remainingTime = chatDuration - elapsedTime;
+            if (remainingTime < 0) remainingTime = 0;
+            
+            if (timerInterval) clearInterval(timerInterval);
+            setupFirebaseListener();
+            startTimer();
         });
 
 
@@ -1612,8 +1623,8 @@ main.content.chat-page-shell {
         }
 
         function startTimer(){
-            setupFirebaseListener();
-            setInterval(function() {
+            updateTimer(); // Initial update
+            timerInterval = setInterval(function() {
                 if(chatEnded)
                     return false;
 

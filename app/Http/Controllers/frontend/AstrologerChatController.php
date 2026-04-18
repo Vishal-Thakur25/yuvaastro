@@ -324,7 +324,7 @@ class AstrologerChatController extends Controller
 
     public function getDateTime(Request $request)
     {
-        return Carbon::now()->format('Y-m-d H:i:s');
+        return Carbon::now()->toIso8601String();
     }
 
     public function getMyAiChat(Request $request)

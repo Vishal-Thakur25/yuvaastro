@@ -621,7 +621,7 @@ $(document).ready(function() {
                 return;
             }
             $btn.prop('disabled', true).html('<span class="loader"></span> Loading...');
-            authcheck = "{{ authcheck() }}";
+            authcheck = @json(authcheck() ? true : false);
             // Get current filters
             let sortBy = $('select[name="sortBy"]').val(); // Sorting dropdown
             let astrologerCategoryId = $('input[name="astrologerCategoryId"]').val(); // Hidden input or category filter
@@ -731,7 +731,7 @@ $(document).ready(function() {
                                                             <span style="color: #495057;font-size: 14px;font-weight: bold;">${astrologer.rating}</span>
                                                             <span>
                                                                 ${Array.from({ length: 5 }, (_, i) => `
-                            $ {
+                            ${
                                 i < astrologer.rating ? `
                                                                         <i class="fas fa-star filled-star" style="font-size:10px"></i>
                                                                     ` : `

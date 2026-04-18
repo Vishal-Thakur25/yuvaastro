@@ -1323,17 +1323,20 @@ class AstrologerController extends Controller
             // Get the last inserted ID of the user
             $userId = $user->id;
 
-            // Handle profileImage upload
+            // Handle profileImage – now sent as a pre-uploaded URL string from the async uploader
             $path = null;
-            $time = Carbon::now()->timestamp;
 
-            if ($req->hasFile('profileImage')) {
+            if ($req->filled('profileImage') && !$req->hasFile('profileImage')) {
+                // Frontend already uploaded the file; we receive just the URL
+                $path = $req->input('profileImage');
+            } elseif ($req->hasFile('profileImage')) {
+                // Fallback: direct file upload (legacy / mobile)
+                $time = Carbon::now()->timestamp;
                 $imageContent = file_get_contents($req->file('profileImage')->getRealPath());
                 $extension = $req->file('profileImage')->getClientOriginalExtension() ?? 'png';
                 $imageName = 'astro_' . $user->id . '_' . $time . '.' . $extension;
 
                 try {
-                    // Upload to active storage (local / external)
                     $path = StorageHelper::uploadToActiveStorage($imageContent, $imageName, 'profileImage');
                 } catch (Exception $ex) {
                     return response()->json(['error' => $ex->getMessage()]);

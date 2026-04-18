@@ -1053,17 +1053,17 @@ main.content.chat-page-shell {
                         <div class="chat-page-header py-2 px-4 border-bottom">
                             <div class="chat-page-header-inner d-flex align-items-center py-1">
                                 <div class="position-relative">
-                                    @if ($getUser['recordList'][0]['profile'])
+                                    @if (!empty($getUser['recordList']) && isset($getUser['recordList'][0]) && !empty($getUser['recordList'][0]['profile']))
                                         <img src="{{ full_asset_path($getUser['recordList'][0]['profile'])}}" class="rounded-circle mr-1"
-                                            alt="Sharon Lessman" width="40" height="40">
+                                            alt="User Profile" width="40" height="40">
                                     @else
                                         <img src="{{ asset('frontend/astrowaycdn/dashaspeaks/web/content/images/user-img-new.png') }}"
-                                            class="rounded-circle mr-1" alt="Sharon Lessman" width="40" height="40">
+                                            class="rounded-circle mr-1" alt="Default Profile" width="40" height="40">
                                     @endif
                                 </div>
 
                                 <div class="chat-page-user flex-grow-1 pl-3 text-white">
-                                    <strong>{{ $getUser['recordList'][0]['name'] ?? 'User' }}
+                                    <strong>{{ !empty($getUser['recordList']) && isset($getUser['recordList'][0]) ? ($getUser['recordList'][0]['name'] ?? 'User') : 'User' }}
                                     </strong>
 
 
@@ -1350,7 +1350,7 @@ function copyPujaReferralLink(pujaId, userId, astrologerId, referralLink) {
             const writeMessage = () => {
                 const chatRef = firestore.collection('chats').doc(firebaseChatThreadId).collection('userschat').doc(
                     senderId).collection('messages');
-                const timestamp = new Date();
+                const timestamp = firebase.firestore.FieldValue.serverTimestamp();
                 const messageId = chatRef.doc().id;
 
                 return chatRef.doc(messageId).set({
@@ -1511,7 +1511,7 @@ function copyPujaReferralLink(pujaId, userId, astrologerId, referralLink) {
             const messageElement = document.createElement('div');
             messageElement.classList.add('chat-message');
 
-            const timestamp = message.createdAt.toDate();
+            const timestamp = message.createdAt ? message.createdAt.toDate() : new Date();
             const formattedTime = timestamp.toLocaleTimeString('en-US', {
                 hour: 'numeric',
                 minute: '2-digit'
@@ -1519,7 +1519,7 @@ function copyPujaReferralLink(pujaId, userId, astrologerId, referralLink) {
 
 
 
-            var newupdateTime = new Date("{{ $chatrequest->updated_at }}").toLocaleString('en-US', {
+            var newupdateTime = new Date("{{ \Carbon\Carbon::parse($chatrequest->updated_at)->toIso8601String() }}").toLocaleString('en-US', {
                 year: 'numeric',
                 month: '2-digit',
                 day: '2-digit',
@@ -1669,15 +1669,12 @@ function copyPujaReferralLink(pujaId, userId, astrologerId, referralLink) {
             let timer;
             let timerStarted = false;
 
-            var updateTime = new Date("{{ $chatrequest->updated_at }}").getTime();
+            var updateTime = new Date("{{ \Carbon\Carbon::parse($chatrequest->updated_at)->toIso8601String() }}").getTime();
             var chatDuration = {{ $chatrequest->chat_duration }};
-            // var currentTime = new Date().getTime();
-            // var elapsedTime = Math.floor((currentTime - updateTime) / 1000);
-            // var remainingTime = chatDuration - elapsedTime;
             let currentTime = remainingTime = elapsedTime = '';
 
             $.get("{{ route('front.getDateTime') }}", function(response) {
-                // Assuming the response contains the server time in 'Y-m-d H:i:s' format
+                // response is now in ISO 8601 format
                 currentTime = new Date(response).getTime();
 
                 // Calculate elapsed time and remaining time

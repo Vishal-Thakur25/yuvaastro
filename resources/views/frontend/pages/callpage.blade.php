@@ -495,6 +495,12 @@ $call_type = request()->query('call_type');
         window.callDuration = "{{ $callrequest->call_duration }}";
         window.remainingTime = window.callDuration;
         window.timerInterval = null;
+        window.callEnded = false;
+        window.agoraClient = null;
+        window.localAudioTrack = null;
+        window.localVideoTrack = null;
+        window.zegoUIKit = null;
+        window.zegoJoined = false;
     </script>
 
 @elseif($call_method == 'zegocloud')
@@ -504,14 +510,6 @@ $call_type = request()->query('call_type');
         callDuration = "{{$callrequest->call_duration}}";
         remainingTime = callDuration;
         // timerInterval is already declared globally
-        let callEnded = false;
-
-        let agoraClient = null;
-        let localAudioTrack = null;
-        let localVideoTrack = null;
-
-        let zegoUIKit = null;
-        let zegoJoined = false;
 
         $(document).ready(function() {
             @if(!$isWaitingForAcceptance)
@@ -654,105 +652,101 @@ $call_type = request()->query('call_type');
             alert('Error: ' + message);
         }
 
-        function startTimer() {
-            function updateTimer() {
-                const minutes = Math.floor(remainingTime / 60);
-                const seconds = remainingTime % 60;
-                const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-                document.getElementById('remainingTime').textContent = formattedTime;
-            }
 
-            updateTimer();
-            timerInterval = setInterval(() => {
-                remainingTime--;
-                updateTimer();
-
-                if (remainingTime <= 0) endCall();
-                if (remainingTime === 90 || remainingTime === 30) {
-                    $('#insufficientTopUpModal').modal('show');
-                }
-            }, 1000);
-        }
-
-        async function endCall() {
-            if (callEnded) return;
-            callEnded = true;
-            clearInterval(timerInterval);
-
-            if (agoraClient) {
-                try {
-                    if (localAudioTrack) localAudioTrack.close();
-                    if (localVideoTrack) localVideoTrack.close();
-                    await agoraClient.leave();
-                } catch (e) { console.error('Agora cleanup error:', e); }
-            }
-
-            if (zegoUIKit && zegoJoined) {
-                try {
-                    zegoUIKit.leaveRoom();
-                    zegoJoined = false;
-                } catch (e) { console.error('Zego cleanup error:', e); }
-            }
-
-            var totalSeconds = callDuration - remainingTime;
-            $("#totalMin").val(totalSeconds);
-
-            try {
-                const response = await fetch("{{ route('api.endCall', ['token' => $token]) }}", {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    },
-                    body: JSON.stringify({
-                        callId: "{{ $callId }}",
-                        totalMin: totalSeconds
-                    })
-                });
-                if (response.ok) console.log('Call ended successfully on server');
-            } catch (err) {
-                console.error('Error ending call on server:', err);
-            }
-
-            toastr.success('Call ended successfully');
-            setTimeout(() => window.location.href = "{{ route('front.home') }}", 2000);
-        }
-
-        window.addEventListener('beforeunload', function(e) {
-            if (!callEnded) endCall();
-        });
 
         function toggleMic() {
-        if (localAudioTrack) {
-            localAudioTrack.setEnabled(!localAudioTrack.enabled);
-            const micBtn = document.getElementById('mic-icon');
-            if (localAudioTrack.enabled) {
-                micBtn.classList.remove('muted');
-                micBtn.innerHTML = '<i class="fas fa-microphone"></i>';
-            } else {
-                micBtn.classList.add('muted');
-                micBtn.innerHTML = '<i class="fas fa-microphone-slash"></i>';
+            if (window.localAudioTrack) {
+                window.localAudioTrack.setEnabled(!window.localAudioTrack.enabled);
+                const micBtn = document.getElementById('mic-icon');
+                if (window.localAudioTrack.enabled) {
+                    micBtn.classList.remove('muted');
+                    micBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+                } else {
+                    micBtn.classList.add('muted');
+                    micBtn.innerHTML = '<i class="fas fa-microphone-slash"></i>';
+                }
             }
         }
-    }
 
         function toggleVideo() {
-        if (localVideoTrack) {
-            localVideoTrack.setEnabled(!localVideoTrack.enabled);
-            const videoBtn = document.getElementById('video-icon');
-            if (localVideoTrack.enabled) {
-                videoBtn.classList.remove('off');
-                videoBtn.innerHTML = '<i class="fas fa-video"></i>';
-                document.getElementById('local-avatar').style.display = 'none';
-            } else {
-                videoBtn.classList.add('off');
-                videoBtn.innerHTML = '<i class="fas fa-video-slash"></i>';
-                document.getElementById('local-avatar').style.display = 'flex';
+            if (window.localVideoTrack) {
+                window.localVideoTrack.setEnabled(!window.localVideoTrack.enabled);
+                const videoBtn = document.getElementById('video-icon');
+                if (window.localVideoTrack.enabled) {
+                    videoBtn.classList.remove('off');
+                    videoBtn.innerHTML = '<i class="fas fa-video"></i>';
+                    document.getElementById('local-avatar').style.display = 'none';
+                } else {
+                    videoBtn.classList.add('off');
+                    videoBtn.innerHTML = '<i class="fas fa-video-slash"></i>';
+                    document.getElementById('local-avatar').style.display = 'flex';
+                }
             }
         }
-    }
- </script>
+  </script>
 @endif
+
+<script>
+    async function endCall() {
+        if (window.callEnded) return;
+        window.callEnded = true;
+        
+        if (window.timerInterval) clearInterval(window.timerInterval);
+
+        // Update Firebase status to notify astrologer
+        try {
+            const db = firebase.firestore();
+            await db.collection('updatecall').doc("{{ $callId }}").set({
+                status: 'Ended'
+            }, { merge: true });
+            console.log("Firebase status updated to Ended");
+        } catch (e) {
+            console.error("Error updating Firebase status:", e);
+        }
+
+        if (window.agoraClient) {
+            try {
+                if (window.localAudioTrack) window.localAudioTrack.close();
+                if (window.localVideoTrack) window.localVideoTrack.close();
+                await window.agoraClient.leave();
+            } catch (e) { console.error('Agora cleanup error:', e); }
+        }
+
+        if (window.zegoUIKit && window.zegoJoined) {
+            try {
+                window.zegoUIKit.leaveRoom();
+                window.zegoJoined = false;
+            } catch (e) { console.error('Zego cleanup error:', e); }
+        }
+
+        var totalSeconds = (parseInt(window.callDuration) || 0) - (parseInt(window.remainingTime) || 0);
+        $("#totalMin").val(totalSeconds);
+
+        try {
+            const response = await fetch("{{ route('api.endCall', ['token' => $token]) }}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({
+                    callId: "{{ $callId }}",
+                    totalMin: totalSeconds
+                })
+            });
+            if (response.ok) console.log('Call ended successfully on server');
+        } catch (err) {
+            console.error('Error ending call on server:', err);
+        }
+
+        toastr.success('Call ended successfully');
+        setTimeout(() => window.location.href = "{{ route('front.home') }}", 2000);
+    }
+
+    window.addEventListener('beforeunload', function(e) {
+        if (!window.callEnded) endCall();
+    });
+</script>
 
 
 <script>
@@ -869,18 +863,17 @@ $call_type = request()->query('call_type');
     });
 </script>
 <script>
-    var updateTime = new Date("{{ $callrequest->updated_at }}").getTime();
-    callDuration = parseInt("{{ $callrequest->call_duration }}") || 0;
-    let currentTime = elapsedTime = '';
-    // remainingTime and timerInterval are already declared globally
+    let updateTime = new Date("{{ \Carbon\Carbon::parse($callrequest->updated_at)->toIso8601String() }}").getTime();
+    window.callDuration = parseInt("{{ $callrequest->call_duration }}") || 0;
+    window.remainingTime = window.callDuration;
 
     $.get("{{ route('front.getDateTime') }}", function(response) {
-        currentTime = new Date(response).getTime();
-        let elapsedTime = Math.floor((currentTime - updateTime) / 1000);
-        remainingTime = callDuration - elapsedTime;
+        let currentTimeAtServer = new Date(response).getTime();
+        let elapsedTime = Math.floor((currentTimeAtServer - updateTime) / 1000);
+        window.remainingTime = (parseInt(window.callDuration) || 0) - elapsedTime;
 
-        if (remainingTime < 0) {
-            remainingTime = 0;
+        if (window.remainingTime < 0) {
+            window.remainingTime = 0;
         }
 
         startTimer();
@@ -888,12 +881,12 @@ $call_type = request()->query('call_type');
     }).fail(function() {
         console.error("Error fetching server time");
         // Fallback to local time if server time fails
-        currentTime = new Date().getTime();
-        let elapsedTime = Math.floor((currentTime - updateTime) / 1000);
-        remainingTime = callDuration - elapsedTime;
+        let currentTimeAtLocal = new Date().getTime();
+        let elapsedTime = Math.floor((currentTimeAtLocal - updateTime) / 1000);
+        window.remainingTime = (parseInt(window.callDuration) || 0) - elapsedTime;
 
-        if (remainingTime < 0) {
-            remainingTime = 0;
+        if (window.remainingTime < 0) {
+            window.remainingTime = 0;
         }
 
         startTimer();
@@ -904,32 +897,36 @@ $call_type = request()->query('call_type');
     $("#remote-player-name").text(@json($getAstrologer['recordList'][0]['name'] ?? 'Astrologer'));
 
     function updateTimer() {
-        var minutes = Math.floor(remainingTime / 60);
-        var seconds = remainingTime % 60;
+        var minutes = Math.floor(window.remainingTime / 60);
+        var seconds = window.remainingTime % 60;
         var formattedTime = (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
-        document.getElementById('remainingTime').innerHTML = formattedTime;
+        var timerDisplay = document.getElementById('remainingTime');
+        if (timerDisplay) {
+            timerDisplay.innerHTML = formattedTime;
+        }
     }
 
     function startTimer() {
+        if (window.timerInterval) clearInterval(window.timerInterval);
         updateTimer();
 
-        timerInterval = setInterval(function() {
-            remainingTime--;
-            if (remainingTime < 0) {
-                remainingTime = 0;
+        window.timerInterval = setInterval(function() {
+            window.remainingTime--;
+            if (window.remainingTime < 0) {
+                window.remainingTime = 0;
             }
             updateTimer();
 
-            if (remainingTime <= 0) {
+            if (window.remainingTime <= 0) {
                 endCall();
-                clearInterval(timerInterval);
+                clearInterval(window.timerInterval);
             }
 
-            if (remainingTime == 90 || remainingTime == 30) {
+            if (window.remainingTime == 90 || window.remainingTime == 30) {
                 $('#insufficientTopUpModal').modal('show');
             }
 
-            var totalSeconds = callDuration - remainingTime;
+            var totalSeconds = (parseInt(window.callDuration) || 0) - window.remainingTime;
             $("#leave").prop("disabled", true);
             if (totalSeconds >= 60) {
                 $("#leave").prop("disabled", false);
@@ -953,7 +950,7 @@ $call_type = request()->query('call_type');
                     // Recalculate remaining time based on current server time and new total duration
                     $.get("{{ route('front.getDateTime') }}", function(response) {
                         const currentTime = new Date(response).getTime();
-                        const updateTime = new Date("{{ $callrequest->updated_at }}").getTime();
+                        const updateTime = new Date("{{ \Carbon\Carbon::parse($callrequest->updated_at)->toIso8601String() }}").getTime();
                         const elapsedTime = Math.floor((currentTime - updateTime) / 1000);
 
                         remainingTime = callDuration - elapsedTime;
@@ -976,7 +973,7 @@ $call_type = request()->query('call_type');
     function refreshTimer() {
         $.get("{{ route('front.getDateTime') }}", function(response) {
             const currentTime = new Date(response).getTime();
-            const updateTime = new Date("{{ $callrequest->updated_at }}").getTime();
+            const updateTime = new Date("{{ \Carbon\Carbon::parse($callrequest->updated_at)->toIso8601String() }}").getTime();
             const elapsedTime = Math.floor((currentTime - updateTime) / 1000);
 
             // Get the latest call duration from backend

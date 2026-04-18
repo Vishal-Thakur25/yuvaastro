@@ -1530,7 +1530,14 @@ public function storeCallRecording(Request $req)
                 ->join('astrologers', 'astrologers.id', '=', 'callrequest.astrologerId')
                 ->select('callrequest.*', 'astrologers.name as astrologerName')
                 ->where('callrequest.id', '=', $req->callId)
-                ->get();
+                ->get()
+                ->map(function ($call) {
+                    if (isset($call->updated_at)) {
+                        $call->updated_at = \Carbon\Carbon::parse($call->updated_at)->toIso8601String();
+                    }
+                    return $call;
+                });
+
             return response()->json([
                 'recordList' => $callData,
                 'status' => 200,

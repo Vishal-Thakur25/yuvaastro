@@ -1980,7 +1980,7 @@ $apikey = DB::table('systemflag')->where('name', 'googleMapApiKey')->first();
                 return;
             }
             $btn.prop('disabled', true).html('<span class="loader"></span> Loading...');
-            authcheck = "{{ authcheck() }}";
+            authcheck = @json(authcheck() ? true : false);
             // Get current filters
             let sortBy = $('select[name="sortBy"]').val(); // Sorting dropdown
             let astrologerCategoryId = $('input[name="astrologerCategoryId"]').val(); // Hidden input or category filter
@@ -2222,16 +2222,16 @@ $apikey = DB::table('systemflag')->where('name', 'googleMapApiKey')->first();
                 if (!place.geometry) {
                     return;
                 }
-                latitude.value = place.geometry.location.lat();
-                longitude.value = place.geometry.location.lng();
+                originLatitude.value = place.geometry.location.lat();
+                originLongitude.value = place.geometry.location.lng();
             } else {
                 var service = new google.maps.places.PlacesService(document.createElement('div'));
                 service.textSearch({
                     query: place.name
                 }, function(results, status) {
                     if (status == google.maps.places.PlacesServiceStatus.OK) {
-                        latitude.value = results[0].geometry.location.lat();
-                        longitude.value = results[0].geometry.location.lng();
+                        originLatitude.value = results[0].geometry.location.lat();
+                        originLongitude.value = results[0].geometry.location.lng();
                     }
                 });
             }
@@ -2395,7 +2395,7 @@ $apikey = DB::table('systemflag')->where('name', 'googleMapApiKey')->first();
             $('#callintake').modal('show');
         });
 
-        $(document).on('click', '.btn-call', function(e) {
+        $(document).on('click', '.btn-call:not(.btn-audio-call):not(.btn-video-call)', function(e) {
             e.preventDefault();
             e.stopPropagation();
 
@@ -2414,7 +2414,6 @@ $apikey = DB::table('systemflag')->where('name', 'googleMapApiKey')->first();
             // Manually trigger the modal (since stopPropagation prevents data-toggle)
             $('#intake').modal('show');
         });
-
 
         $('#callintakeBtn').click(function(e) {
             e.preventDefault();

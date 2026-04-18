@@ -4,6 +4,15 @@
 @endsection
 
 @section('subcontent')
+<style>
+.upload-progress-wrap { margin-top: 6px; }
+.upload-progress-bar-bg { background: #e2e8f0; border-radius: 4px; height: 8px; overflow: hidden; }
+.upload-progress-bar { background: linear-gradient(90deg,#6366f1,#818cf8); height: 8px; width: 0%; border-radius: 4px; transition: width .25s ease; }
+.upload-status-text { font-size: 11px; margin-top: 3px; color: #6366f1; }
+.upload-status-text.success { color: #16a34a; }
+.upload-status-text.error   { color: #dc2626; }
+.upload-thumb { display:none; width:150px; margin-top:6px; object-fit:cover; border-radius:4px; }
+</style>
     <div class="loader"></div>
     <form id="addastrologer" method="POST" enctype="multipart/form-data">
         @csrf
@@ -136,31 +145,41 @@
                             </div>
 
 
+                            {{-- Profile Image – async upload with progress --}}
                             <div class="intro-y col-span-6 md:col-span-6">
                                 <div>
-                                    <label for="profile" class="form-label">Profile Image</label>
-                                    <img id="thumb" width="150px" src="" alt="Customer image"
-                                        onerror="this.style.display='none';" />
-                                    <input type="file" class="mt-2" name="profileImage" id="profileImage"
-                                        onchange="preview()" accept="image/*">
+                                    <label for="profileImage_file" class="form-label">Profile Image</label>
+                                    <img id="thumb_profileImage" class="upload-thumb" src="" alt="Profile image" />
+                                    <input type="file" class="mt-2" id="profileImage_file" accept="image/*"
+                                           onchange="asyncUploadFile(this,'profileImage','profileImage')">
+                                    {{-- Hidden input carries the already-uploaded URL to the main form --}}
+                                    <input type="hidden" name="profileImage" id="profileImage" value="">
+                                    <div class="upload-progress-wrap" id="progressWrap_profileImage" style="display:none">
+                                        <div class="upload-progress-bar-bg"><div class="upload-progress-bar" id="progressBar_profileImage"></div></div>
+                                        <div class="upload-status-text" id="progressText_profileImage">Uploading…</div>
+                                    </div>
                                 </div>
                             </div>
 
+                            {{-- Document uploads – async with progress --}}
                             @foreach ($documents as $document)
                             @php
                                 $inputName = Str::snake($document->name);
                             @endphp
-
                             <div class="intro-y col-span-6 md:col-span-6">
                                 <div>
-                                    <label for="{{ $inputName }}" class="form-label">{{ $document->name }}</label>
-                                    <img id="thumb_{{ $inputName }}" width="150px" src="" alt="{{ $document->name }} image"
-                                        onerror="this.style.display='none';" />
-                                    <input type="file" class="mt-2" name="{{ $inputName }}" id="{{ $inputName }}"
-                                        onchange="preview2('{{ $inputName }}')" accept="image/*">
+                                    <label for="{{ $inputName }}_file" class="form-label">{{ $document->name }}</label>
+                                    <img id="thumb_{{ $inputName }}" class="upload-thumb" src="" alt="{{ $document->name }} image" />
+                                    <input type="file" class="mt-2" id="{{ $inputName }}_file" accept="image/*"
+                                           onchange="asyncUploadFile(this,'{{ $inputName }}','documents')">
+                                    <input type="hidden" name="{{ $inputName }}" id="{{ $inputName }}" value="">
+                                    <div class="upload-progress-wrap" id="progressWrap_{{ $inputName }}" style="display:none">
+                                        <div class="upload-progress-bar-bg"><div class="upload-progress-bar" id="progressBar_{{ $inputName }}"></div></div>
+                                        <div class="upload-status-text" id="progressText_{{ $inputName }}">Uploading…</div>
+                                    </div>
                                 </div>
                             </div>
-                        @endforeach
+                            @endforeach
 
                         </div>
                     </div>
@@ -847,8 +866,89 @@
 
 
 
+        // ── Global async file upload with real-time progress ──────────────────
+        var uploadingCount = 0; // tracks how many uploads are in flight
+
+        function asyncUploadFile(input, fieldId, uploadType) {
+            var file = input.files[0];
+            if (!file) return;
+
+            // Show preview immediately
+            var thumb = document.getElementById('thumb_' + fieldId);
+            if (thumb) {
+                thumb.src = URL.createObjectURL(file);
+                thumb.style.display = 'block';
+            }
+
+            // Reset hidden field and show progress
+            jQuery('#' + fieldId).val('');
+            jQuery('#progressWrap_' + fieldId).show();
+            jQuery('#progressBar_' + fieldId).css('width', '0%');
+            jQuery('#progressText_' + fieldId).text('Uploading…').removeClass('success error');
+
+            // Disable save button while uploading
+            uploadingCount++;
+            jQuery('[type="submit"]').prop('disabled', true).text('Uploading…');
+
+            var formData = new FormData();
+            formData.append('file', file);
+            formData.append('type', uploadType);
+            formData.append('_token', jQuery('meta[name="csrf-token"]').attr('content'));
+
+            var xhr = new XMLHttpRequest();
+
+            xhr.upload.addEventListener('progress', function(e) {
+                if (e.lengthComputable) {
+                    var pct = Math.round((e.loaded / e.total) * 100);
+                    jQuery('#progressBar_' + fieldId).css('width', pct + '%');
+                    jQuery('#progressText_' + fieldId).text(pct + '%');
+                }
+            });
+
+            xhr.addEventListener('load', function() {
+                uploadingCount--;
+                try {
+                    var res = JSON.parse(xhr.responseText);
+                    if (res.success) {
+                        jQuery('#' + fieldId).val(res.url);
+                        jQuery('#progressBar_' + fieldId).css('width', '100%');
+                        jQuery('#progressText_' + fieldId).text('✔ Uploaded').addClass('success');
+                    } else {
+                        jQuery('#progressText_' + fieldId).text('✖ ' + (res.message || 'Upload failed')).addClass('error');
+                        if (thumb) { thumb.style.display = 'none'; }
+                    }
+                } catch(err) {
+                    jQuery('#progressText_' + fieldId).text('✖ Upload failed').addClass('error');
+                }
+                if (uploadingCount <= 0) {
+                    uploadingCount = 0;
+                    jQuery('[type="submit"]').prop('disabled', false).text('Save');
+                }
+            });
+
+            xhr.addEventListener('error', function() {
+                uploadingCount--;
+                jQuery('#progressText_' + fieldId).text('✖ Network error').addClass('error');
+                if (uploadingCount <= 0) {
+                    uploadingCount = 0;
+                    jQuery('[type="submit"]').prop('disabled', false).text('Save');
+                }
+            });
+
+            xhr.open('POST', '{{ route("admin.common.upload") }}', true);
+            xhr.send(formData);
+        }
+        // ─────────────────────────────────────────────────────────────────────
+
         jQuery('#addastrologer').submit(function(e) {
             e.preventDefault();
+
+            // Block submit if any upload is still in progress
+            if (uploadingCount > 0) {
+                toastr.warning('Please wait for file uploads to complete.');
+                return;
+            }
+
             spinner.show();
 
             // Clear previous errors
@@ -910,9 +1010,7 @@
                         if (firstErrorTab) {
                             var tabButton = jQuery('[aria-controls="' + firstErrorTab + '"]');
                             if (tabButton.length) {
-                                tabButton.click(); // Switch to the tab
-                                
-                                // Scroll to the error field
+                                tabButton.click();
                                 var errorField = jQuery('[name="' + Object.keys(data.error)[0] + '"]');
                                 if (errorField.length) {
                                     jQuery('html, body').animate({
@@ -958,20 +1056,7 @@
         });
     }
 
-        function preview() {
-            document.getElementById("thumb").style.display = "block";
-            thumb.src = URL.createObjectURL(event.target.files[0]);
-        }
-
-        function preview2(inputId) {
-            const fileInput = document.getElementById(inputId);
-            const thumb = document.getElementById(`thumb_${inputId}`);
-
-            if (fileInput.files && fileInput.files[0]) {
-                thumb.style.display = "block";
-                thumb.src = URL.createObjectURL(fileInput.files[0]);
-            }
-        }
+        // preview() and preview2() are no longer needed – asyncUploadFile handles preview inline.
 
         var times = {{ Js::from($astrologer['astrologerAvailability']) }};
         var dayTime = [];
