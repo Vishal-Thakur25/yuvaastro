@@ -1691,7 +1691,7 @@ $token = $session->get('token');
                                 <a class="btn btn-call align-items-center" style="font-size: 14px !important;"><span>Chat</span></a>
                                 @endif
                             @elseif($astrologer['chat_sections'] == 0 || $Chatsection['value'] == 0)
-                                <a class="btn btn-call align-items-center disabled">< <span>Chat</span></a>
+                                <a class="btn btn-call align-items-center disabled"><span>Chat</span></a>
                             @else
                                 <a class="btn btn-call align-items-center" role="button" data-toggle="modal" @if (!authcheck()) data-target="#loginSignUp" @else data-target="#intake" @endif> <span>Chat</span></a>
                             @endif
